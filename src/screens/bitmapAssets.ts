@@ -290,6 +290,14 @@ export const OLED_BITMAP_ASSETS: Record<OledBitmapName, OledBitmapAsset> = {
       20 97 22 50 2c 30 e0 1f 80 07 00 00 00 00 00 00
     `),
   },
+  /* AMI-20261124-05: boton del encoder presionado, 13x13 (mismos bytes que FirmwareF4 y AFR2). */
+  Icon_EncoderLong_bits: {
+    name: "Icon_EncoderLong_bits",
+    bytes: bytes(`
+      f8 03 fc 07 0e 0e f7 1d db 1b db 1b db 1b db 1b
+      1b 1b f7 1d 0e 0e fc 07 f8 03
+    `),
+  },
 };
 
 export function getOledBitmapAsset(name: string): OledBitmapAsset | undefined {

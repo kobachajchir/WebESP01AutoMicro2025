@@ -162,3 +162,37 @@ export function buildQuickCardCommands(args: QuickCardArgs): OledCommand[] {
   commands.push(...footerNavCommands("Girar", "Volver"));
   return commands;
 }
+
+/**
+ * Indicador de pulsacion mantenida del encoder (AMI-20261124-05). Copia de
+ * FirmwareF4 UiComp_HoldRing y de AFR2-20261124-06: 16 puntos sobre un circulo
+ * real de radio 10 en (115,51), disco borrado de radio 12, icono 13x13 nativo
+ * y cruz de 3x3 por punto alcanzado. progress 0..16.
+ */
+const HOLD_RING: ReadonlyArray<readonly [number, number]> = [
+  [0, -10], [4, -9], [7, -7], [9, -4], [10, 0], [9, 4], [7, 7], [4, 9],
+  [0, 10], [-4, 9], [-7, 7], [-9, 4], [-10, 0], [-9, -4], [-7, -7], [-4, -9],
+];
+
+export function holdRingCommands(progress: number): OledCommand[] {
+  const cx = 115;
+  const cy = 51;
+  const filled = Math.max(0, Math.min(16, Math.trunc(progress)));
+  const commands: OledCommand[] = [];
+  for (let dy = -12; dy <= 12; dy++) {
+    let dx = 0;
+    while ((dx + 1) * (dx + 1) + dy * dy <= 144) dx++;
+    commands.push(...clearBox(cx - dx, cy + dy, 2 * dx + 1, 1));
+  }
+  commands.push(...drawXbm(cx - 6, cy - 6, 13, 13, "Icon_EncoderLong_bits"), setWhite());
+  HOLD_RING.forEach(([x, y], i) => {
+    commands.push({ type: "drawPixel", x: cx + x, y: cy + y });
+    if (i < filled) {
+      commands.push(
+        { type: "fillRect", x: cx + x - 1, y: cy + y, w: 3, h: 1 },
+        { type: "fillRect", x: cx + x, y: cy + y - 1, w: 1, h: 3 },
+      );
+    }
+  });
+  return commands;
+}

@@ -8,6 +8,7 @@ import { formatScreenCodeHex, SCREEN_GET_CURRENT_COMMAND } from "../types/Screen
 import { ESP_COMMANDS } from "../protocol/wsApi";
 import { useIrEmitters } from "../contexts/IrEmittersContext";
 import { resolveOledScreen } from "../screens";
+import { holdRingCommands } from "../screens/quickCardScreens";
 import OledCommandPreview from "./OledCommandPreview";
 import PinScreenModal from "./PinScreenModal";
 import useUser from "../contexts/UserContext";
@@ -171,6 +172,11 @@ export default function ScreenStreamWorkspace({
  user: false,
  });
 
+ /* AMI-20261124-05: avance 0..16 del indicador mientras se mantiene el boton
+  * del encoder en el visor (mismo dibujo que la OLED; el umbral es el largo
+  * remoto LONG_PRESS_THRESHOLD_MS de este visor). */
+ const [encoderHoldProgress, setEncoderHoldProgress] = useState<number | null>(null);
+
  const auxPressStartRef = useRef<Record<AuxButtonKind, number | null>>({
  encoder: null,
  user: null,
@@ -200,6 +206,28 @@ export default function ScreenStreamWorkspace({
  })
  : null,
  [currentScreen, irEmitters],
+ );
+ useEffect(() => {
+ if (!pressedAuxButtons.encoder) {
+ setEncoderHoldProgress(null);
+ return;
+ }
+ const tick = () => {
+ const startedAt = auxPressStartRef.current.encoder;
+ if (startedAt === null) return;
+ const held = Date.now() - startedAt;
+ setEncoderHoldProgress(held < 100 ? null : Math.min(16, Math.floor((held * 16) / LONG_PRESS_THRESHOLD_MS)));
+ };
+ tick();
+ const timer = window.setInterval(tick, 50);
+ return () => window.clearInterval(timer);
+ }, [pressedAuxButtons.encoder]);
+
+ const previewCommands = useMemo(
+ () => resolvedScreen
+ ? (encoderHoldProgress === null ? resolvedScreen.commands : [...resolvedScreen.commands, ...holdRingCommands(encoderHoldProgress)])
+ : null,
+ [resolvedScreen, encoderHoldProgress],
  );
  const notificationRemainingMs = readFiniteNumber(currentScreen?.rawData?.remainingMs);
  const notificationTotalMs = readFiniteNumber(currentScreen?.rawData?.totalMs);
@@ -946,8 +974,8 @@ export default function ScreenStreamWorkspace({
  ref={previewMeasureRef}
  className={`${isModal ? "w-full max-w-[980px]" : "w-fit"}`}
  >
- {resolvedScreen ? (
- <OledCommandPreview commands={resolvedScreen.commands} />
+ {resolvedScreen && previewCommands ? (
+ <OledCommandPreview commands={previewCommands} />
  ) : (
  <div className="flex aspect-[2/1] w-full items-center justify-center rounded-md border border-cyan-300/30 bg-[var(--ui-bg-0)] px-4 text-center text-xs text-[var(--ui-muted)]">
  Sin comandos para renderizar.
