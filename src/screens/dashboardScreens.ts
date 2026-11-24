@@ -84,10 +84,12 @@ export function buildScreen010101DashboardCommands(args: DashboardScreenArgs): O
     { type: "drawHorizontalLine", x: 1, y: 20, length: 125 },
     ...textAt(2, 24, "Inicio", "Font11x18"),
     ...textAt(80, 28, args.carMode, "Font7x10"),
-    ...drawXbm(4, 47, 15, 16, "Icon_UserBtn_bits"),
-    ...textAt(23, 51, "Menu", "Font7x10"),
-    ...textAt(80, 51, "Modo", "Font7x10"),
-    ...drawXbm(111, 48, 13, 13, "Icon_Encoder_bits"),
+    // AMI-20261124-06: Menu (boton de usuario), Rapidas (largo del encoder) y giro = modo.
+    ...drawXbm(2, 47, 15, 16, "Icon_UserBtn_bits"),
+    ...textAt(19, 51, "Menu", "Font7x10"),
+    ...drawXbm(49, 49, 13, 13, "Icon_EncoderLong_bits"),
+    ...textAt(64, 51, "Rapidas", "Font7x10"),
+    ...drawXbm(114, 49, 13, 13, "Icon_Encoder_bits"),
   );
 
   return commands;

@@ -24,6 +24,7 @@ export const lineReasons = [
   "Esperando estabilizaciÃ³n de la iluminaciÃ³n", "MantenÃ© el auto vertical y quieto",
   "Contraste insuficiente o captura con demasiado ruido", "No se pudo guardar la calibraciÃ³n",
   "Esta sesiÃ³n de calibraciÃ³n ya no estÃ¡ disponible", "La captura no terminÃ³ a tiempo",
+  "Cruce detectado: seguimiento en pausa (iniciar de nuevo para continuar)", // 21, AMI-20261124-08
 ];
 export const lineReason = (code: number) => lineReasons[code] ?? `OperaciÃ³n rechazada (${code})`;
 export const calibrationBusy = (s: LineDeviceState | null) => !!s && s.calibrationState >= 1 && s.calibrationState <= 4;

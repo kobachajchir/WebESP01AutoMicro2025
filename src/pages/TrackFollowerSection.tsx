@@ -38,6 +38,7 @@ import { IR_MAX_RANGE_CM, MODEL_GROUND_Y_M } from "../features/ir/irEmitterGeome
 import Modal from "../components/modal";
 import LineFollowPanel from "../features/lineFollow/LineFollowPanel";
 import ThemeModeToggleCard from "../components/ThemeModeToggleCard";
+import { curvatureText, shapeTrack } from "../features/lineFollow/lineTrack";
 import { toast } from "sonner";
 
 type CameraMode = "top" | "iso" | "chase" | "orbit";
@@ -135,7 +136,8 @@ export default function TrackFollowerSection() {
   const [irPeriodMs, setIrPeriodMs] = useState(DEFAULT_IR_PERIOD_MS);
   const [cameraMode, setCameraMode] = useState<CameraMode | null>("chase");
   const handleManualCameraChange = useCallback(() => setCameraMode(null), []);
-  const [renderMode, setRenderMode] = useState<RenderMode>("points");
+  // AMI-20261124-08: la pista continua es la vista por defecto, como en AFR2.
+  const [renderMode, setRenderMode] = useState<RenderMode>("ribbon");
   const [debugSensors, setDebugSensors] = useState(false);
   const irForwardCalibration = useMemo(() => buildIrForwardCalibration(loadStoredIrCalibrationProfile()), []);
   const [simulationEnabled, setSimulationEnabled] = useState(false);
@@ -145,6 +147,7 @@ export default function TrackFollowerSection() {
   const [recording, setRecording] = useState(false);
   const [paused, setPaused] = useState(false);
   const [trackPoints, setTrackPoints] = useState<TrackPoint[]>([]);
+  const trackCurvature = useMemo(() => shapeTrack(trackPoints.slice(-420)).curvature, [trackPoints]);
   const [obstacles, setObstacles] = useState<ObstaclePoint[]>([]);
   const [pose, setPose] = useState<TrackPose>(() => poseRef.current);
   const [lastIr, setLastIr] = useState<IrSnapshot>(() =>
@@ -540,6 +543,7 @@ export default function TrackFollowerSection() {
               />
               <div className="track-canvas-overlay-group">
                 <div className="track-canvas-overlay">
+                  <span>{curvatureText(trackCurvature)}</span>
                   <span>Frente físico: lado TCRT</span>
                   <strong>
                     {latestLine.present
@@ -948,37 +952,52 @@ function TrackPointInstances({ points }: { points: TrackPoint[] }) {
   );
 }
 
+/**
+ * AMI-20261124-08: pista reconstruida y continua (criterio de AFR2-20261123-01).
+ * Antes habia una caja por cada par de puntos crudos: escalones por la
+ * cuantizacion de los tres sensores y huecos. Ahora cada tramo se suaviza
+ * (shapeTrack) y se dibuja como una cinta continua; delante se proyecta el
+ * tramo que viene con la curvatura medida, mas tenue.
+ */
+function ribbonPieces(path: Array<[number, number]>, keyPrefix: string) {
+  return path.slice(1).map((point, index) => {
+    const previous = path[index];
+    const dx = point[0] - previous[0];
+    const dz = point[1] - previous[1];
+    return {
+      id: `${keyPrefix}-${index}`,
+      x: (point[0] + previous[0]) / 2,
+      z: (point[1] + previous[1]) / 2,
+      length: Math.hypot(dx, dz),
+      theta: Math.atan2(dx, dz),
+    };
+  });
+}
+
 function TrackRibbon({ points }: { points: TrackPoint[] }) {
-  const segments = useMemo(() => {
-    const recent = points.slice(-420);
-    return recent.slice(1).map((point, index) => {
-      const previous = recent[index];
-      const dx = point.x - previous.x;
-      const dz = point.z - previous.z;
-      const length = Math.hypot(dx, dz);
-      return {
-        id: `${previous.id}-${point.id}`,
-        x: (point.x + previous.x) / 2,
-        z: (point.z + previous.z) / 2,
-        length,
-        theta: Math.atan2(dx, dz),
-        confidence: Math.min(point.confidence, previous.confidence),
-        sameSegment: point.segmentId === previous.segmentId,
-      };
-    });
-  }, [points]);
+  const shape = useMemo(() => shapeTrack(points.slice(-420)), [points]);
+  const pieces = useMemo(
+    () => shape.segments.flatMap((segment, index) => ribbonPieces(segment, `s${index}`)),
+    [shape],
+  );
+  const ahead = useMemo(() => ribbonPieces(shape.ahead, "ahead"), [shape]);
 
   return (
     <group>
-      {segments.map((segment) =>
-        segment.sameSegment && segment.length < 0.12 ? (
-          <mesh
-            key={segment.id}
-            position={[segment.x, 0.008, segment.z]}
-            rotation={[0, segment.theta, 0]}
-          >
-            <boxGeometry args={[0.058, 0.004, Math.max(0.012, segment.length)]} />
-            <meshStandardMaterial color="#0ea5e9" emissive="#082f49" opacity={0.36 + segment.confidence * 0.34} transparent />
+      {pieces.map((piece) =>
+        piece.length > 0.0005 && piece.length < 0.12 ? (
+          <mesh key={piece.id} position={[piece.x, 0.008, piece.z]} rotation={[0, piece.theta, 0]}>
+            {/* +2 mm de largo: las piezas se solapan y la cinta se ve continua. */}
+            <boxGeometry args={[0.058, 0.004, piece.length + 0.002]} />
+            <meshStandardMaterial color="#0ea5e9" emissive="#082f49" opacity={0.78} transparent />
+          </mesh>
+        ) : null,
+      )}
+      {ahead.map((piece, index) =>
+        index % 2 === 0 ? (
+          <mesh key={piece.id} position={[piece.x, 0.007, piece.z]} rotation={[0, piece.theta, 0]}>
+            <boxGeometry args={[0.04, 0.003, piece.length]} />
+            <meshStandardMaterial color="#38bdf8" emissive="#0c4a6e" opacity={0.32} transparent />
           </mesh>
         ) : null,
       )}

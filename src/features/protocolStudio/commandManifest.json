@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "updatedAt": "2026-10-07",
-  "source": "Observed ESP registry + reviewed F4 handlers; metadata availability is not physical proof.",
+  "source": "Generado desde AutoMicroContracts/contracts/wire_catalog.json (tools/sync_web_manifest.py); formularios propios de la Web.",
   "commands": [
     {
       "id": "0x10",
@@ -20,7 +20,7 @@
       "privilege": "ESP_ADMIN",
       "implemented": true,
       "sensitive": false,
-      "evidence": "ESP:src/f4_command_registry.c:23; ESP:src/uner_app_handlers.cpp",
+      "evidence": "ESP:src/f4_command_registry.c:23",
       "fields": [],
       "schema": "Request vacío. Respuesta ESP: status inicial + bloque WiFi variable (no asumir IP de 4 bytes solamente).",
       "coverage": "form",
@@ -45,7 +45,7 @@
       "privilege": "ESP_ADMIN",
       "implemented": true,
       "sensitive": false,
-      "evidence": "ESP:src/f4_command_registry.c:24; ESP:src/uner_app_handlers.cpp",
+      "evidence": "ESP:src/f4_command_registry.c:24",
       "fields": [],
       "schema": "Request vacío. Respuesta ESP: status inicial + bloque WiFi variable (no asumir IP de 4 bytes solamente).",
       "coverage": "form",
@@ -58,8 +58,8 @@
       "name": "SET_CREDENTIALS",
       "owner": "ESP",
       "request": [
-        3,
-        98
+        0,
+        255
       ],
       "response": [
         1,
@@ -162,7 +162,7 @@
       "owner": "ESP",
       "request": [
         0,
-        0
+        255
       ],
       "response": [
         2,
@@ -172,7 +172,7 @@
       "timeoutMs": 100,
       "privilege": "INTERNAL",
       "implemented": true,
-      "sensitive": false,
+      "sensitive": true,
       "evidence": "ESP:src/f4_command_registry.c:28",
       "fields": [],
       "schema": "Request vacío en el handler ESP. Respuesta variable según el servicio; conservar bytes de diagnóstico.",
@@ -303,7 +303,7 @@
       "owner": "ESP",
       "request": [
         1,
-        33
+        36
       ],
       "response": [
         4,
@@ -313,7 +313,7 @@
       "timeoutMs": 150,
       "privilege": "INTERNAL",
       "implemented": true,
-      "sensitive": false,
+      "sensitive": true,
       "evidence": "ESP:src/f4_command_registry.c:33",
       "fields": [
         {
@@ -330,12 +330,400 @@
       "registryImplemented": true
     },
     {
+      "id": "0x1B",
+      "name": "SET_AP_FALLBACK",
+      "fields": [],
+      "schema": "",
+      "coverage": "raw",
+      "group": "Sin grupo",
+      "availability": "implemented",
+      "owner": "ESP",
+      "request": [
+        1,
+        1
+      ],
+      "response": [
+        2,
+        2
+      ],
+      "completion": "ACK_THEN_SAME_COMMAND",
+      "timeoutMs": 1000,
+      "privilege": "ESP_ADMIN",
+      "implemented": true,
+      "registryImplemented": true,
+      "sensitive": false,
+      "evidence": "ESP:src/f4_command_registry.c:34"
+    },
+    {
+      "id": "0x1C",
+      "name": "GET_AP_FALLBACK",
+      "fields": [],
+      "schema": "Request vacío. Respuesta status:u8, enabled:bool-u8, syncState:u8 (0 desconocido,1 pendiente,2 aplicado,3 error).",
+      "coverage": "raw",
+      "group": "F4 / preferencias",
+      "availability": "implemented",
+      "owner": "F4",
+      "request": [
+        0,
+        0
+      ],
+      "response": [
+        3,
+        3
+      ],
+      "completion": "SAME_COMMAND",
+      "timeoutMs": 500,
+      "privilege": "STM_SESSION",
+      "implemented": true,
+      "registryImplemented": true,
+      "sensitive": false,
+      "evidence": "ESP:src/f4_command_registry.c:35"
+    },
+    {
+      "id": "0x1D",
+      "name": "LINE_CALIBRATION_CONTROL",
+      "owner": "F4",
+      "request": [
+        5,
+        5
+      ],
+      "response": [
+        168,
+        168
+      ],
+      "completion": "SAME_COMMAND",
+      "timeoutMs": 500,
+      "privilege": "STM_SESSION",
+      "implemented": true,
+      "sensitive": false,
+      "evidence": "ESP:src/f4_command_registry.c:36",
+      "fields": [
+        {
+          "id": "data",
+          "label": "operation + sessionId LE (hex)",
+          "type": "bytes",
+          "placeholder": "00 00 00 00 00"
+        }
+      ],
+      "schema": "[operation:u8 0 blanco/1 pista/2 OK/3 cancelar][sessionId:u32 LE]. Usar la interfaz de calibración para conservar propiedad de sesión.",
+      "coverage": "raw",
+      "group": "F4 / seguimiento",
+      "availability": "implemented",
+      "registryImplemented": true
+    },
+    {
+      "id": "0x1E",
+      "name": "GET_LINE_STATE",
+      "owner": "F4",
+      "request": [
+        0,
+        0
+      ],
+      "response": [
+        168,
+        168
+      ],
+      "completion": "SAME_COMMAND",
+      "timeoutMs": 500,
+      "privilege": "STM_SESSION",
+      "implemented": true,
+      "sensitive": false,
+      "evidence": "ESP:src/f4_command_registry.c:37",
+      "fields": [],
+      "schema": "Estado de línea v1 de 168 bytes; lectura sin efectos.",
+      "coverage": "form",
+      "group": "F4 / seguimiento",
+      "availability": "implemented",
+      "registryImplemented": true
+    },
+    {
+      "id": "0x1F",
+      "name": "SET_LINE_FOLLOW",
+      "owner": "F4",
+      "request": [
+        1,
+        1
+      ],
+      "response": [
+        168,
+        168
+      ],
+      "completion": "SAME_COMMAND",
+      "timeoutMs": 500,
+      "privilege": "STM_SESSION",
+      "implemented": true,
+      "sensitive": false,
+      "evidence": "ESP:src/f4_command_registry.c:38",
+      "fields": [
+        {
+          "id": "data",
+          "label": "enabled 00/01 (hex)",
+          "type": "bytes",
+          "placeholder": "00"
+        }
+      ],
+      "schema": "[enabled:u8 0/1]. Requiere FOLLOW, calibración y balance estable; detener conserva balance.",
+      "coverage": "raw",
+      "group": "F4 / seguimiento",
+      "availability": "implemented",
+      "registryImplemented": true
+    },
+    {
+      "id": "0x23",
+      "name": "GOTO_GET",
+      "owner": "F4",
+      "request": [
+        0,
+        0
+      ],
+      "response": [
+        128,
+        128
+      ],
+      "completion": "SAME_COMMAND",
+      "timeoutMs": 500,
+      "privilege": "STM_SESSION",
+      "implemented": true,
+      "sensitive": false,
+      "evidence": "ESP:src/f4_command_registry.c:40",
+      "fields": [],
+      "schema": "Estado común v1 de 128 bytes",
+      "coverage": "form",
+      "group": "GOTO y calibración de motores",
+      "availability": "implemented",
+      "registryImplemented": true
+    },
+    {
+      "id": "0x24",
+      "name": "GOTO_START",
+      "owner": "F4",
+      "request": [
+        8,
+        8
+      ],
+      "response": [
+        128,
+        128
+      ],
+      "completion": "SAME_COMMAND",
+      "timeoutMs": 500,
+      "privilege": "STM_SESSION",
+      "implemented": true,
+      "sensitive": false,
+      "evidence": "ESP:src/f4_command_registry.c:41",
+      "fields": [
+        {
+          "id": "payload",
+          "label": "Payload LE (hex)",
+          "type": "bytes"
+        }
+      ],
+      "schema": "x_cm f32 + y_cm f32 LE",
+      "coverage": "raw",
+      "group": "GOTO y calibración de motores",
+      "availability": "implemented",
+      "registryImplemented": true
+    },
+    {
+      "id": "0x25",
+      "name": "GOTO_CANCEL",
+      "owner": "F4",
+      "request": [
+        0,
+        0
+      ],
+      "response": [
+        128,
+        128
+      ],
+      "completion": "SAME_COMMAND",
+      "timeoutMs": 500,
+      "privilege": "STM_SESSION",
+      "implemented": true,
+      "sensitive": false,
+      "evidence": "ESP:src/f4_command_registry.c:42",
+      "fields": [],
+      "schema": "Cancelar intención; mantiene balance",
+      "coverage": "form",
+      "group": "GOTO y calibración de motores",
+      "availability": "implemented",
+      "registryImplemented": true
+    },
+    {
+      "id": "0x26",
+      "name": "GOTO_IR_CALIBRATION_SET",
+      "owner": "F4",
+      "request": [
+        186,
+        186
+      ],
+      "response": [
+        128,
+        128
+      ],
+      "completion": "SAME_COMMAND",
+      "timeoutMs": 500,
+      "privilege": "STM_SESSION",
+      "implemented": true,
+      "sensitive": false,
+      "evidence": "ESP:src/f4_command_registry.c:43",
+      "fields": [
+        {
+          "id": "payload",
+          "label": "Payload LE (hex)",
+          "type": "bytes"
+        }
+      ],
+      "schema": "v1 + cinco canales de 37 bytes, 2..8 muestras",
+      "coverage": "raw",
+      "group": "GOTO y calibración de motores",
+      "availability": "implemented",
+      "registryImplemented": true
+    },
+    {
+      "id": "0x27",
+      "name": "MOTOR_CALIBRATION_GET",
+      "owner": "F4",
+      "request": [
+        0,
+        0
+      ],
+      "response": [
+        128,
+        128
+      ],
+      "completion": "SAME_COMMAND",
+      "timeoutMs": 500,
+      "privilege": "STM_SESSION",
+      "implemented": true,
+      "sensitive": false,
+      "evidence": "ESP:src/f4_command_registry.c:44",
+      "fields": [],
+      "schema": "Estado común v1 de 128 bytes",
+      "coverage": "form",
+      "group": "GOTO y calibración de motores",
+      "availability": "implemented",
+      "registryImplemented": true
+    },
+    {
+      "id": "0x28",
+      "name": "MOTOR_CALIBRATION_CONTROL",
+      "owner": "F4",
+      "request": [
+        13,
+        13
+      ],
+      "response": [
+        128,
+        128
+      ],
+      "completion": "SAME_COMMAND",
+      "timeoutMs": 500,
+      "privilege": "STM_SESSION",
+      "implemented": true,
+      "sensitive": false,
+      "evidence": "ESP:src/f4_command_registry.c:45",
+      "fields": [
+        {
+          "id": "payload",
+          "label": "Payload LE (hex)",
+          "type": "bytes"
+        }
+      ],
+      "schema": "operation u8 (0 iniciar, 1 cancelar, 2 guardar/promediar, 3 guardar/reemplazar) + percent f32 + ramp_ms u32 + timeout_ms u32 LE",
+      "coverage": "raw",
+      "group": "GOTO y calibración de motores",
+      "availability": "implemented",
+      "registryImplemented": true
+    },
+    {
+      "id": "0x29",
+      "name": "MOTOR_PROFILE_GET",
+      "owner": "F4",
+      "request": [
+        0,
+        0
+      ],
+      "response": [
+        88,
+        88
+      ],
+      "completion": "SAME_COMMAND",
+      "timeoutMs": 500,
+      "privilege": "STM_SESSION",
+      "implemented": true,
+      "sensitive": false,
+      "evidence": "ESP:src/f4_command_registry.c:46",
+      "fields": [],
+      "schema": "Perfil v1 de 88 bytes",
+      "coverage": "form",
+      "group": "GOTO y calibración de motores",
+      "availability": "implemented",
+      "registryImplemented": true
+    },
+    {
+      "id": "0x2A",
+      "name": "MOTOR_PROFILE_SET",
+      "owner": "F4",
+      "request": [
+        88,
+        88
+      ],
+      "response": [
+        88,
+        88
+      ],
+      "completion": "SAME_COMMAND",
+      "timeoutMs": 500,
+      "privilege": "STM_SESSION",
+      "implemented": true,
+      "sensitive": false,
+      "evidence": "ESP:src/f4_command_registry.c:47",
+      "fields": [
+        {
+          "id": "payload",
+          "label": "Payload LE (hex)",
+          "type": "bytes"
+        }
+      ],
+      "schema": "Perfil v1 de 88 bytes; guardar desarmado",
+      "coverage": "raw",
+      "group": "GOTO y calibración de motores",
+      "availability": "implemented",
+      "registryImplemented": true
+    },
+    {
+      "id": "0x2B",
+      "name": "MPU_CALIBRATION_REQUEST",
+      "owner": "F4",
+      "request": [
+        0,
+        0
+      ],
+      "response": [
+        128,
+        128
+      ],
+      "completion": "SAME_COMMAND",
+      "timeoutMs": 500,
+      "privilege": "STM_SESSION",
+      "implemented": true,
+      "sensitive": false,
+      "evidence": "ESP:src/f4_command_registry.c:48",
+      "fields": [],
+      "schema": "Abre calibración MPU F4; desarma motores",
+      "coverage": "form",
+      "group": "GOTO y calibración de motores",
+      "availability": "implemented",
+      "registryImplemented": true
+    },
+    {
       "id": "0x30",
       "name": "GET_STATUS",
       "owner": "ESP",
       "request": [
         0,
-        0
+        255
       ],
       "response": [
         18,
@@ -345,8 +733,8 @@
       "timeoutMs": 100,
       "privilege": "INTERNAL",
       "implemented": true,
-      "sensitive": true,
-      "evidence": "ESP:src/f4_command_registry.c:37",
+      "sensitive": false,
+      "evidence": "ESP:src/f4_command_registry.c:49",
       "fields": [],
       "schema": "Request vacío. Response: status:u8,ap_active:u8,wifi_active:u8,mode:u8,wifi_status:u8,ipv4[4],ssid_len:u8,ssid:utf8,sta_ip[4],ap_ip[4],ap_ssid_len:u8,ap_ssid,ap_pass_preview_len:u8,ap_pass_preview (hasta 16 bytes),clients:u8. La vista previa de contraseña viaja en UNER físico, no en JSON Web; tratar como sensible.",
       "coverage": "form",
@@ -371,7 +759,7 @@
       "privilege": "PUBLIC",
       "implemented": true,
       "sensitive": false,
-      "evidence": "ESP:src/f4_command_registry.c:38",
+      "evidence": "ESP:src/f4_command_registry.c:50",
       "fields": [
         {
           "id": "data",
@@ -403,7 +791,7 @@
       "privilege": "STM_SESSION",
       "implemented": true,
       "sensitive": false,
-      "evidence": "ESP:src/f4_command_registry.c:41",
+      "evidence": "ESP:src/f4_command_registry.c:53",
       "fields": [
         {
           "id": "descriptor",
@@ -424,7 +812,7 @@
       "owner": "ESP",
       "request": [
         0,
-        0
+        64
       ],
       "response": [
         1,
@@ -435,7 +823,7 @@
       "privilege": "INTERNAL",
       "implemented": true,
       "sensitive": false,
-      "evidence": "ESP:src/f4_command_registry.c:42",
+      "evidence": "ESP:src/f4_command_registry.c:54",
       "fields": [],
       "schema": "Request vacío en el handler ESP. Alias USB F4 de firmware; por UART pertenece al ESP. Interpretar según destino/transporte.",
       "coverage": "form",
@@ -460,7 +848,7 @@
       "privilege": "STM_SESSION",
       "implemented": true,
       "sensitive": false,
-      "evidence": "ESP:src/f4_command_registry.c:43",
+      "evidence": "ESP:src/f4_command_registry.c:55",
       "fields": [
         {
           "id": "data",
@@ -478,21 +866,21 @@
     {
       "id": "0x43",
       "name": "SET_ENCODER_FAST",
-      "owner": "ESP",
+      "owner": "F4",
       "request": [
         1,
         1
       ],
       "response": [
-        2,
-        2
+        0,
+        0
       ],
-      "completion": "ACK_THEN_SAME_COMMAND",
+      "completion": "NONE",
       "timeoutMs": 0,
       "privilege": "STM_SESSION",
-      "implemented": true,
+      "implemented": false,
       "sensitive": false,
-      "evidence": "ESP:src/f4_command_registry.c:44; ESP:src/uner_cmdspec.c + src/uner_app_handlers.cpp:UNER_App_OnCommandTable",
+      "evidence": "ESP:src/f4_command_registry.c:56",
       "fields": [
         {
           "id": "enable",
@@ -516,15 +904,15 @@
         0
       ],
       "response": [
-        2,
-        2
+        0,
+        0
       ],
-      "completion": "SAME_COMMAND",
+      "completion": "NONE",
       "timeoutMs": 0,
       "privilege": "INTERNAL",
-      "implemented": true,
+      "implemented": false,
       "sensitive": false,
-      "evidence": "ESP:src/f4_command_registry.c:45; ESP:src/uner_cmdspec.c + src/uner_app_handlers.cpp:UNER_App_OnCommandTable",
+      "evidence": "ESP:src/f4_command_registry.c:57",
       "fields": [],
       "schema": "Handler ESP operativo; difiere del registro F4. Request vacío; response [status,connected_users].",
       "coverage": "form",
@@ -541,15 +929,15 @@
         1
       ],
       "response": [
-        10,
-        10
+        0,
+        0
       ],
-      "completion": "SAME_COMMAND",
+      "completion": "NONE",
       "timeoutMs": 0,
       "privilege": "INTERNAL",
-      "implemented": true,
+      "implemented": false,
       "sensitive": false,
-      "evidence": "ESP:src/f4_command_registry.c:46; ESP:src/uner_cmdspec.c + src/uner_app_handlers.cpp:UNER_App_OnCommandTable",
+      "evidence": "ESP:src/f4_command_registry.c:58",
       "fields": [
         {
           "id": "index",
@@ -573,15 +961,15 @@
         0
       ],
       "response": [
-        5,
-        5
+        0,
+        0
       ],
-      "completion": "SAME_COMMAND",
+      "completion": "NONE",
       "timeoutMs": 0,
       "privilege": "INTERNAL",
-      "implemented": true,
+      "implemented": false,
       "sensitive": false,
-      "evidence": "ESP:src/f4_command_registry.c:47; ESP:src/uner_cmdspec.c + src/uner_app_handlers.cpp:UNER_App_OnCommandTable",
+      "evidence": "ESP:src/f4_command_registry.c:59",
       "fields": [],
       "schema": "Handler ESP operativo; difiere del registro F4. Request vacío; response [status,sta,ap,usb,nrf].",
       "coverage": "form",
@@ -598,15 +986,15 @@
         0
       ],
       "response": [
-        1,
-        255
+        0,
+        0
       ],
-      "completion": "NACK_ONLY",
+      "completion": "NONE",
       "timeoutMs": 0,
       "privilege": "ESP_ADMIN",
       "implemented": false,
       "sensitive": true,
-      "evidence": "ESP:src/f4_command_registry.c:48; ESP:src/uner_cmdspec.c + src/uner_app_handlers.cpp:UNER_App_OnCommandTable",
+      "evidence": "ESP:src/f4_command_registry.c:60",
       "fields": [],
       "schema": "Handler ESP rechaza con NACK UNKNOWN_CMD. No devuelve credenciales; reservado para lectura histórica.",
       "coverage": "form",
@@ -620,18 +1008,18 @@
       "owner": "ESP",
       "request": [
         0,
-        0
+        255
       ],
       "response": [
-        1,
-        255
+        5,
+        5
       ],
       "completion": "ACK_THEN_SAME_COMMAND",
       "timeoutMs": 300,
       "privilege": "ESP_ADMIN",
       "implemented": true,
       "sensitive": false,
-      "evidence": "ESP:src/f4_command_registry.c:49; ESP:src/uner_app_handlers.cpp",
+      "evidence": "ESP:src/f4_command_registry.c:61",
       "fields": [],
       "schema": "Request vacío en el handler ESP. Respuesta variable según el servicio; conservar bytes de diagnóstico. Respuesta ESP: status inicial + bloque WiFi variable (no asumir IP de 4 bytes solamente).",
       "coverage": "form",
@@ -645,18 +1033,18 @@
       "owner": "ESP",
       "request": [
         0,
-        0
+        255
       ],
       "response": [
         1,
-        255
+        1
       ],
       "completion": "ACK_THEN_SAME_COMMAND",
       "timeoutMs": 100,
       "privilege": "ESP_ADMIN",
       "implemented": true,
       "sensitive": false,
-      "evidence": "ESP:src/f4_command_registry.c:50; ESP:src/uner_app_handlers.cpp",
+      "evidence": "ESP:src/f4_command_registry.c:62",
       "fields": [],
       "schema": "Request vacío en el handler ESP. Respuesta variable según el servicio; conservar bytes de diagnóstico. Respuesta ESP: status inicial + bloque WiFi variable (no asumir IP de 4 bytes solamente).",
       "coverage": "form",
@@ -681,7 +1069,7 @@
       "privilege": "ESP_ADMIN",
       "implemented": true,
       "sensitive": true,
-      "evidence": "ESP:src/f4_command_registry.c:51",
+      "evidence": "ESP:src/f4_command_registry.c:63",
       "fields": [
         {
           "id": "ssid",
@@ -747,18 +1135,18 @@
       "owner": "ESP",
       "request": [
         0,
-        0
+        255
       ],
       "response": [
-        1,
-        255
+        5,
+        5
       ],
       "completion": "ACK_THEN_SAME_COMMAND",
       "timeoutMs": 300,
       "privilege": "ESP_ADMIN",
       "implemented": true,
       "sensitive": false,
-      "evidence": "ESP:src/f4_command_registry.c:52; ESP:src/uner_app_handlers.cpp",
+      "evidence": "ESP:src/f4_command_registry.c:64",
       "fields": [],
       "schema": "Request vacío en el handler ESP. Respuesta variable según el servicio; conservar bytes de diagnóstico. Respuesta ESP: status inicial + bloque WiFi variable (no asumir IP de 4 bytes solamente).",
       "coverage": "form",
@@ -772,18 +1160,18 @@
       "owner": "ESP",
       "request": [
         0,
-        0
+        255
       ],
       "response": [
         1,
-        255
+        1
       ],
       "completion": "ACK_THEN_SAME_COMMAND",
       "timeoutMs": 100,
       "privilege": "ESP_ADMIN",
       "implemented": true,
       "sensitive": false,
-      "evidence": "ESP:src/f4_command_registry.c:53; ESP:src/uner_app_handlers.cpp",
+      "evidence": "ESP:src/f4_command_registry.c:65",
       "fields": [],
       "schema": "Request vacío en el handler ESP. Respuesta variable según el servicio; conservar bytes de diagnóstico. Respuesta ESP: status inicial + bloque WiFi variable (no asumir IP de 4 bytes solamente).",
       "coverage": "form",
@@ -800,15 +1188,15 @@
         0
       ],
       "response": [
-        4,
-        4
+        0,
+        0
       ],
-      "completion": "SAME_COMMAND",
+      "completion": "NONE",
       "timeoutMs": 0,
       "privilege": "INTERNAL",
-      "implemented": true,
+      "implemented": false,
       "sensitive": false,
-      "evidence": "ESP:src/f4_command_registry.c:54; ESP:src/uner_cmdspec.c + src/uner_app_handlers.cpp:UNER_App_OnCommandTable",
+      "evidence": "ESP:src/f4_command_registry.c:66",
       "fields": [],
       "schema": "Handler ESP operativo; difiere del registro F4. Request vacío; response [status,ap_mode,ap_users,ws_users].",
       "coverage": "form",
@@ -833,7 +1221,7 @@
       "privilege": "ESP_ADMIN",
       "implemented": true,
       "sensitive": false,
-      "evidence": "ESP:src/f4_command_registry.c:55",
+      "evidence": "ESP:src/f4_command_registry.c:67",
       "fields": [
         {
           "id": "enable",
@@ -874,7 +1262,7 @@
       "privilege": "PUBLIC",
       "implemented": true,
       "sensitive": true,
-      "evidence": "ESP:src/f4_command_registry.c:57",
+      "evidence": "ESP:src/f4_command_registry.c:69",
       "fields": [
         {
           "id": "requestId",
@@ -943,7 +1331,7 @@
       "privilege": "STM_SESSION",
       "implemented": true,
       "sensitive": false,
-      "evidence": "ESP:src/f4_command_registry.c:58",
+      "evidence": "ESP:src/f4_command_registry.c:70",
       "fields": [],
       "schema": "Request vacío; response screen:u32 LE,source:u8 y extensión de menú/notificación/dashboard.",
       "coverage": "form",
@@ -968,7 +1356,7 @@
       "privilege": "STM_SESSION",
       "implemented": true,
       "sensitive": false,
-      "evidence": "ESP:src/f4_command_registry.c:59",
+      "evidence": "ESP:src/f4_command_registry.c:71",
       "fields": [
         {
           "id": "screenCode",
@@ -1006,7 +1394,7 @@
       "privilege": "STM_SESSION",
       "implemented": true,
       "sensitive": false,
-      "evidence": "ESP:src/f4_command_registry.c:60",
+      "evidence": "ESP:src/f4_command_registry.c:72",
       "fields": [
         {
           "id": "screenCode",
@@ -1053,7 +1441,7 @@
       "privilege": "STM_SESSION",
       "implemented": true,
       "sensitive": false,
-      "evidence": "ESP:src/f4_command_registry.c:61",
+      "evidence": "ESP:src/f4_command_registry.c:73",
       "fields": [
         {
           "id": "screenCode",
@@ -1088,7 +1476,7 @@
       "name": "REQUEST_SCREEN_PAGE",
       "owner": "F4",
       "request": [
-        5,
+        4,
         5
       ],
       "response": [
@@ -1100,7 +1488,7 @@
       "privilege": "STM_SESSION",
       "implemented": true,
       "sensitive": false,
-      "evidence": "ESP:src/f4_command_registry.c:62",
+      "evidence": "ESP:src/f4_command_registry.c:74",
       "fields": [
         {
           "id": "screenCode",
@@ -1147,7 +1535,7 @@
       "privilege": "STM_SESSION",
       "implemented": true,
       "sensitive": false,
-      "evidence": "ESP:src/f4_command_registry.c:63",
+      "evidence": "ESP:src/f4_command_registry.c:75",
       "fields": [
         {
           "id": "screenCode",
@@ -1179,7 +1567,7 @@
       "privilege": "STM_SESSION",
       "implemented": true,
       "sensitive": false,
-      "evidence": "ESP:src/f4_command_registry.c:64",
+      "evidence": "ESP:src/f4_command_registry.c:76",
       "fields": [
         {
           "id": "screenCode",
@@ -1211,7 +1599,7 @@
       "privilege": "PUBLIC",
       "implemented": false,
       "sensitive": false,
-      "evidence": "ESP:src/f4_command_registry.c:65",
+      "evidence": "ESP:src/f4_command_registry.c:77",
       "fields": [
         {
           "id": "data",
@@ -1232,10 +1620,10 @@
       "owner": "ESP",
       "request": [
         1,
-        1
+        255
       ],
       "response": [
-        1,
+        9,
         255
       ],
       "completion": "ACK_THEN_SAME_COMMAND",
@@ -1243,7 +1631,7 @@
       "privilege": "INTERNAL",
       "implemented": false,
       "sensitive": false,
-      "evidence": "ESP:src/f4_command_registry.c:66",
+      "evidence": "ESP:src/f4_command_registry.c:78",
       "fields": [
         {
           "id": "assetId",
@@ -1275,7 +1663,7 @@
       "privilege": "STM_SESSION",
       "implemented": true,
       "sensitive": false,
-      "evidence": "ESP:src/f4_command_registry.c:67",
+      "evidence": "ESP:src/f4_command_registry.c:79",
       "fields": [],
       "schema": "Request vacío; response [mode:u8]: 0 IDLE,1 FOLLOW,2 TEST,3 GOTO sin objetivo.",
       "coverage": "form",
@@ -1299,8 +1687,8 @@
       "timeoutMs": 200,
       "privilege": "INTERNAL",
       "implemented": true,
-      "sensitive": false,
-      "evidence": "ESP:src/f4_command_registry.c:68",
+      "sensitive": true,
+      "evidence": "ESP:src/f4_command_registry.c:80",
       "fields": [
         {
           "id": "result",
@@ -1344,7 +1732,7 @@
       "privilege": "PUBLIC",
       "implemented": true,
       "sensitive": true,
-      "evidence": "ESP:src/f4_command_registry.c:69",
+      "evidence": "ESP:src/f4_command_registry.c:81",
       "fields": [
         {
           "id": "action",
@@ -1385,7 +1773,7 @@
       "privilege": "STM_SESSION",
       "implemented": true,
       "sensitive": false,
-      "evidence": "ESP:src/f4_command_registry.c:70",
+      "evidence": "ESP:src/f4_command_registry.c:82",
       "fields": [
         {
           "id": "policy",
@@ -1430,7 +1818,7 @@
       "privilege": "STM_SESSION",
       "implemented": true,
       "sensitive": false,
-      "evidence": "ESP:src/f4_command_registry.c:71",
+      "evidence": "ESP:src/f4_command_registry.c:83",
       "fields": [],
       "schema": "Request vacío.",
       "coverage": "form",
@@ -1455,7 +1843,7 @@
       "privilege": "STM_SESSION",
       "implemented": true,
       "sensitive": false,
-      "evidence": "ESP:src/f4_command_registry.c:72",
+      "evidence": "ESP:src/f4_command_registry.c:84",
       "fields": [],
       "schema": "Snapshot 42 bytes: status:u8,flags:u8,seq:u16 LE,dt_us:u16 LE,roll/pitch/yaw:f32 grados,accel XYZ:f32 g,gyro XYZ:f32 grados/s. Request 60 vacío; 90 evento.",
       "coverage": "form",
@@ -1480,7 +1868,7 @@
       "privilege": "STM_SESSION",
       "implemented": true,
       "sensitive": false,
-      "evidence": "ESP:src/f4_command_registry.c:73",
+      "evidence": "ESP:src/f4_command_registry.c:85",
       "fields": [
         {
           "id": "enable",
@@ -1527,7 +1915,7 @@
       "privilege": "STM_SESSION",
       "implemented": true,
       "sensitive": false,
-      "evidence": "ESP:src/f4_command_registry.c:74",
+      "evidence": "ESP:src/f4_command_registry.c:86",
       "fields": [],
       "schema": "Request vacío.",
       "coverage": "form",
@@ -1552,7 +1940,7 @@
       "privilege": "STM_SESSION",
       "implemented": true,
       "sensitive": false,
-      "evidence": "ESP:src/f4_command_registry.c:75",
+      "evidence": "ESP:src/f4_command_registry.c:87",
       "fields": [
         {
           "id": "mask",
@@ -1590,7 +1978,7 @@
       "privilege": "STM_SESSION",
       "implemented": true,
       "sensitive": false,
-      "evidence": "ESP:src/f4_command_registry.c:76",
+      "evidence": "ESP:src/f4_command_registry.c:88",
       "fields": [],
       "schema": "Request vacío.",
       "coverage": "form",
@@ -1615,7 +2003,7 @@
       "privilege": "STM_SESSION",
       "implemented": true,
       "sensitive": false,
-      "evidence": "ESP:src/f4_command_registry.c:77",
+      "evidence": "ESP:src/f4_command_registry.c:89",
       "fields": [],
       "schema": "Request vacío; response [status,Kp:f32 LE,Ki:f32 LE,Kd:f32 LE].",
       "coverage": "form",
@@ -1640,7 +2028,7 @@
       "privilege": "STM_SESSION",
       "implemented": true,
       "sensitive": false,
-      "evidence": "ESP:src/f4_command_registry.c:78",
+      "evidence": "ESP:src/f4_command_registry.c:90",
       "fields": [
         {
           "id": "mask",
@@ -1690,7 +2078,7 @@
       "privilege": "STM_SESSION",
       "implemented": true,
       "sensitive": false,
-      "evidence": "ESP:src/f4_command_registry.c:79",
+      "evidence": "ESP:src/f4_command_registry.c:91",
       "fields": [],
       "schema": "Request vacío.",
       "coverage": "form",
@@ -1715,7 +2103,7 @@
       "privilege": "PUBLIC",
       "implemented": true,
       "sensitive": false,
-      "evidence": "ESP:src/f4_command_registry.c:80",
+      "evidence": "ESP:src/f4_command_registry.c:92",
       "fields": [],
       "schema": "Request vacío.",
       "coverage": "form",
@@ -1740,7 +2128,7 @@
       "privilege": "PUBLIC",
       "implemented": true,
       "sensitive": false,
-      "evidence": "ESP:src/f4_command_registry.c:81",
+      "evidence": "ESP:src/f4_command_registry.c:93",
       "fields": [],
       "schema": "Request vacío.",
       "coverage": "form",
@@ -1765,7 +2153,7 @@
       "privilege": "STM_SESSION",
       "implemented": true,
       "sensitive": false,
-      "evidence": "ESP:src/f4_command_registry.c:82",
+      "evidence": "ESP:src/f4_command_registry.c:94",
       "fields": [],
       "schema": "Snapshot IR 56 bytes; mismo codec de producción f4Payloads.decodeIrSnapshot: status,flags,seq:u16,period_ms:u16,tick_ms:u32,raw[8]:u16,normalized[8]:u16,pattern,alignment,confidence,ambiguous,width_mm:u16,error_mm:f32,error_norm:f32. Todos multibyte LE.",
       "coverage": "form",
@@ -1790,7 +2178,7 @@
       "privilege": "STM_SESSION",
       "implemented": true,
       "sensitive": false,
-      "evidence": "ESP:src/f4_command_registry.c:83",
+      "evidence": "ESP:src/f4_command_registry.c:95",
       "fields": [
         {
           "id": "enable",
@@ -1837,7 +2225,7 @@
       "privilege": "STM_SESSION",
       "implemented": true,
       "sensitive": false,
-      "evidence": "ESP:src/f4_command_registry.c:84",
+      "evidence": "ESP:src/f4_command_registry.c:96",
       "fields": [],
       "schema": "Request vacío.",
       "coverage": "form",
@@ -1862,7 +2250,7 @@
       "privilege": "STM_SESSION",
       "implemented": true,
       "sensitive": false,
-      "evidence": "ESP:src/f4_command_registry.c:85",
+      "evidence": "ESP:src/f4_command_registry.c:97",
       "fields": [
         {
           "id": "operation",
@@ -1935,7 +2323,7 @@
       "privilege": "STM_SESSION",
       "implemented": true,
       "sensitive": false,
-      "evidence": "ESP:src/f4_command_registry.c:86",
+      "evidence": "ESP:src/f4_command_registry.c:98",
       "fields": [
         {
           "id": "mode",
@@ -1984,7 +2372,7 @@
       "privilege": "PUBLIC",
       "implemented": true,
       "sensitive": false,
-      "evidence": "ESP:src/f4_command_registry.c:87",
+      "evidence": "ESP:src/f4_command_registry.c:99",
       "fields": [],
       "schema": "Reporte de arranque 22 bytes; mismo codec de producción f4Payloads.decodeBootReport. Request 6F vacío; 9F evento.",
       "coverage": "form",
@@ -2009,7 +2397,7 @@
       "privilege": "ESP_ADMIN",
       "implemented": true,
       "sensitive": true,
-      "evidence": "ESP:src/f4_command_registry.c:88",
+      "evidence": "ESP:src/f4_command_registry.c:100",
       "fields": [
         {
           "id": "action",
@@ -2105,7 +2493,7 @@
       "privilege": "ESP_ADMIN",
       "implemented": true,
       "sensitive": false,
-      "evidence": "ESP:src/f4_command_registry.c:89",
+      "evidence": "ESP:src/f4_command_registry.c:101",
       "fields": [
         {
           "id": "page",
@@ -2143,7 +2531,7 @@
       "privilege": "ESP_ADMIN",
       "implemented": true,
       "sensitive": false,
-      "evidence": "ESP:src/f4_command_registry.c:90",
+      "evidence": "ESP:src/f4_command_registry.c:102",
       "fields": [
         {
           "id": "data",
@@ -2175,7 +2563,7 @@
       "privilege": "STM_SESSION",
       "implemented": true,
       "sensitive": false,
-      "evidence": "ESP:src/f4_command_registry.c:91; F4:Core/Inc/app_preferences.h:ext_profile_t",
+      "evidence": "ESP:src/f4_command_registry.c:103",
       "fields": [],
       "schema": "vacío; response [status,profile]. Perfil 0 NRF24,1 BEEPER_PB12.",
       "coverage": "form",
@@ -2200,7 +2588,7 @@
       "privilege": "STM_SESSION",
       "implemented": true,
       "sensitive": false,
-      "evidence": "ESP:src/f4_command_registry.c:92; F4:Core/Inc/app_preferences.h:ext_profile_t",
+      "evidence": "ESP:src/f4_command_registry.c:104",
       "fields": [
         {
           "id": "profile",
@@ -2241,7 +2629,7 @@
       "privilege": "STM_SESSION",
       "implemented": false,
       "sensitive": false,
-      "evidence": "ESP:src/f4_command_registry.c:94",
+      "evidence": "ESP:src/f4_command_registry.c:106",
       "fields": [],
       "schema": "Request vacío.",
       "coverage": "form",
@@ -2266,7 +2654,7 @@
       "privilege": "STM_SESSION",
       "implemented": true,
       "sensitive": false,
-      "evidence": "ESP:src/f4_command_registry.c:93; F4:Core/Inc/app_preferences.h:ext_profile_t",
+      "evidence": "ESP:src/f4_command_registry.c:105",
       "fields": [
         {
           "id": "profile",
@@ -2307,7 +2695,7 @@
       "privilege": "STM_SESSION",
       "implemented": true,
       "sensitive": false,
-      "evidence": "ESP:src/f4_command_registry.c:95",
+      "evidence": "ESP:src/f4_command_registry.c:107",
       "fields": [],
       "schema": "vacío; response [status,apply_state,protected,password_set,ssid_len,ssid,ipv4[4]].",
       "coverage": "form",
@@ -2332,7 +2720,7 @@
       "privilege": "STM_SESSION",
       "implemented": true,
       "sensitive": true,
-      "evidence": "ESP:src/f4_command_registry.c:96",
+      "evidence": "ESP:src/f4_command_registry.c:108",
       "fields": [
         {
           "id": "mask",
@@ -2415,7 +2803,7 @@
       "privilege": "STM_SESSION",
       "implemented": true,
       "sensitive": false,
-      "evidence": "ESP:src/f4_command_registry.c:97",
+      "evidence": "ESP:src/f4_command_registry.c:109",
       "fields": [],
       "schema": "vacío; response [line_enabled,objects_enabled,persisted]. No contiene status inicial.",
       "coverage": "form",
@@ -2440,7 +2828,7 @@
       "privilege": "STM_SESSION",
       "implemented": true,
       "sensitive": false,
-      "evidence": "ESP:src/f4_command_registry.c:98",
+      "evidence": "ESP:src/f4_command_registry.c:110",
       "fields": [
         {
           "id": "line",
@@ -2511,7 +2899,7 @@
       "privilege": "STM_SESSION",
       "implemented": true,
       "sensitive": false,
-      "evidence": "AMI-20261003-01; F4:Core/Src/uner_app.c; ESP:src/f4_command_registry.c",
+      "evidence": "ESP:src/f4_command_registry.c:111",
       "fields": [],
       "schema": "Respuesta: [status,armed,balanceActive,commandActive,safetyStop,rejectReason,carMode,motorTestActive], ocho u8. Float32 y u16 LE; TEST directo requiere balance desactivado; marcha mantiene el balance.",
       "coverage": "form",
@@ -2536,7 +2924,7 @@
       "privilege": "STM_SESSION",
       "implemented": true,
       "sensitive": false,
-      "evidence": "AMI-20261003-01; F4:Core/Src/uner_app.c; ESP:src/f4_command_registry.c",
+      "evidence": "ESP:src/f4_command_registry.c:112",
       "fields": [
         {
           "id": "enabled",
@@ -2568,7 +2956,7 @@
       "privilege": "STM_SESSION",
       "implemented": true,
       "sensitive": false,
-      "evidence": "AMI-20261003-01; F4:Core/Src/uner_app.c; ESP:src/f4_command_registry.c",
+      "evidence": "ESP:src/f4_command_registry.c:113",
       "fields": [
         {
           "id": "forwardPercent",
@@ -2612,7 +3000,7 @@
       "privilege": "STM_SESSION",
       "implemented": true,
       "sensitive": false,
-      "evidence": "AMI-20261003-01; F4:Core/Src/uner_app.c; ESP:src/f4_command_registry.c",
+      "evidence": "ESP:src/f4_command_registry.c:114",
       "fields": [
         {
           "id": "disableBalance",
@@ -2644,7 +3032,7 @@
       "privilege": "STM_SESSION",
       "implemented": true,
       "sensitive": false,
-      "evidence": "AMI-20261003-01; F4:Core/Src/uner_app.c; ESP:src/f4_command_registry.c",
+      "evidence": "ESP:src/f4_command_registry.c:115",
       "fields": [
         {
           "id": "leftPercent",
@@ -2688,7 +3076,7 @@
       "privilege": "INTERNAL",
       "implemented": true,
       "sensitive": false,
-      "evidence": "ESP:src/f4_command_registry.c:101",
+      "evidence": "ESP:src/f4_command_registry.c:117",
       "fields": [
         {
           "id": "data",
@@ -2712,15 +3100,15 @@
         255
       ],
       "response": [
-        7,
-        39
+        0,
+        255
       ],
       "completion": "EVENT",
       "timeoutMs": 0,
       "privilege": "INTERNAL",
       "implemented": true,
       "sensitive": false,
-      "evidence": "ESP:src/f4_command_registry.c:102; ESP:src/uner_app_handlers.cpp:append_wifi_info",
+      "evidence": "ESP:src/f4_command_registry.c:118",
       "fields": [
         {
           "id": "mode",
@@ -2780,15 +3168,15 @@
         255
       ],
       "response": [
-        7,
-        39
+        0,
+        255
       ],
       "completion": "EVENT",
       "timeoutMs": 0,
       "privilege": "INTERNAL",
       "implemented": true,
       "sensitive": false,
-      "evidence": "ESP:src/f4_command_registry.c:103; ESP:src/uner_app_handlers.cpp:append_wifi_info",
+      "evidence": "ESP:src/f4_command_registry.c:119",
       "fields": [
         {
           "id": "mode",
@@ -2848,15 +3236,15 @@
         255
       ],
       "response": [
-        7,
-        39
+        0,
+        255
       ],
       "completion": "EVENT",
       "timeoutMs": 0,
       "privilege": "INTERNAL",
       "implemented": true,
       "sensitive": false,
-      "evidence": "ESP:src/f4_command_registry.c:104; ESP:src/uner_app_handlers.cpp:append_wifi_info",
+      "evidence": "ESP:src/f4_command_registry.c:120",
       "fields": [
         {
           "id": "mode",
@@ -2916,15 +3304,15 @@
         255
       ],
       "response": [
-        1,
-        2
+        0,
+        255
       ],
       "completion": "EVENT",
       "timeoutMs": 0,
       "privilege": "INTERNAL",
       "implemented": true,
       "sensitive": false,
-      "evidence": "ESP:src/f4_command_registry.c:105",
+      "evidence": "ESP:src/f4_command_registry.c:121",
       "fields": [
         {
           "id": "clients",
@@ -2954,15 +3342,15 @@
         255
       ],
       "response": [
-        1,
-        2
+        0,
+        255
       ],
       "completion": "EVENT",
       "timeoutMs": 0,
       "privilege": "INTERNAL",
       "implemented": true,
       "sensitive": false,
-      "evidence": "ESP:src/f4_command_registry.c:106",
+      "evidence": "ESP:src/f4_command_registry.c:122",
       "fields": [
         {
           "id": "clients",
@@ -2992,15 +3380,15 @@
         255
       ],
       "response": [
-        4,
-        4
+        0,
+        255
       ],
       "completion": "EVENT",
       "timeoutMs": 0,
       "privilege": "INTERNAL",
       "implemented": true,
       "sensitive": false,
-      "evidence": "ESP:src/f4_command_registry.c:107",
+      "evidence": "ESP:src/f4_command_registry.c:123",
       "fields": [
         {
           "id": "clientId",
@@ -3024,15 +3412,15 @@
         255
       ],
       "response": [
-        4,
-        4
+        0,
+        255
       ],
       "completion": "EVENT",
       "timeoutMs": 0,
       "privilege": "INTERNAL",
       "implemented": true,
       "sensitive": false,
-      "evidence": "ESP:src/f4_command_registry.c:108",
+      "evidence": "ESP:src/f4_command_registry.c:124",
       "fields": [
         {
           "id": "clientId",
@@ -3057,14 +3445,14 @@
       ],
       "response": [
         0,
-        0
+        255
       ],
       "completion": "EVENT",
       "timeoutMs": 0,
       "privilege": "INTERNAL",
       "implemented": true,
       "sensitive": false,
-      "evidence": "ESP:src/f4_command_registry.c:109",
+      "evidence": "ESP:src/f4_command_registry.c:125",
       "fields": [],
       "schema": "Payload vacío en productor ESP actual.",
       "coverage": "form",
@@ -3081,15 +3469,15 @@
         255
       ],
       "response": [
-        4,
-        5
+        0,
+        255
       ],
       "completion": "EVENT",
       "timeoutMs": 0,
       "privilege": "INTERNAL",
       "implemented": true,
       "sensitive": false,
-      "evidence": "ESP:src/f4_command_registry.c:110",
+      "evidence": "ESP:src/f4_command_registry.c:126",
       "fields": [
         {
           "id": "clientId",
@@ -3119,15 +3507,15 @@
         255
       ],
       "response": [
-        4,
-        5
+        0,
+        255
       ],
       "completion": "EVENT",
       "timeoutMs": 0,
       "privilege": "INTERNAL",
       "implemented": true,
       "sensitive": false,
-      "evidence": "ESP:src/f4_command_registry.c:111",
+      "evidence": "ESP:src/f4_command_registry.c:127",
       "fields": [
         {
           "id": "clientId",
@@ -3165,7 +3553,7 @@
       "privilege": "INTERNAL",
       "implemented": true,
       "sensitive": false,
-      "evidence": "ESP:src/f4_command_registry.c:112",
+      "evidence": "ESP:src/f4_command_registry.c:128",
       "fields": [
         {
           "id": "data",
@@ -3197,7 +3585,7 @@
       "privilege": "INTERNAL",
       "implemented": true,
       "sensitive": false,
-      "evidence": "ESP:src/f4_command_registry.c:113",
+      "evidence": "ESP:src/f4_command_registry.c:129",
       "fields": [
         {
           "id": "data",
@@ -3229,7 +3617,7 @@
       "privilege": "INTERNAL",
       "implemented": true,
       "sensitive": false,
-      "evidence": "ESP:src/f4_command_registry.c:114",
+      "evidence": "ESP:src/f4_command_registry.c:130",
       "fields": [
         {
           "id": "data",
@@ -3254,14 +3642,14 @@
       ],
       "response": [
         0,
-        0
+        255
       ],
       "completion": "EVENT",
       "timeoutMs": 0,
       "privilege": "INTERNAL",
       "implemented": true,
       "sensitive": false,
-      "evidence": "ESP:src/f4_command_registry.c:115",
+      "evidence": "ESP:src/f4_command_registry.c:131",
       "fields": [],
       "schema": "Payload vacío en productor ESP actual.",
       "coverage": "form",
@@ -3279,14 +3667,14 @@
       ],
       "response": [
         0,
-        0
+        255
       ],
       "completion": "EVENT",
       "timeoutMs": 0,
       "privilege": "INTERNAL",
       "implemented": true,
       "sensitive": false,
-      "evidence": "ESP:src/f4_command_registry.c:116",
+      "evidence": "ESP:src/f4_command_registry.c:132",
       "fields": [],
       "schema": "Payload vacío en productor ESP actual.",
       "coverage": "form",
@@ -3311,7 +3699,7 @@
       "privilege": "STM_SESSION",
       "implemented": true,
       "sensitive": false,
-      "evidence": "ESP:src/f4_command_registry.c:117",
+      "evidence": "ESP:src/f4_command_registry.c:133",
       "fields": [
         {
           "id": "data",
@@ -3343,7 +3731,7 @@
       "privilege": "STM_SESSION",
       "implemented": true,
       "sensitive": false,
-      "evidence": "ESP:src/f4_command_registry.c:118",
+      "evidence": "ESP:src/f4_command_registry.c:134",
       "fields": [
         {
           "id": "data",
@@ -3375,7 +3763,7 @@
       "privilege": "INTERNAL",
       "implemented": true,
       "sensitive": false,
-      "evidence": "ESP:src/f4_command_registry.c:119",
+      "evidence": "ESP:src/f4_command_registry.c:135",
       "fields": [
         {
           "id": "data",
@@ -3407,7 +3795,7 @@
       "privilege": "INTERNAL",
       "implemented": true,
       "sensitive": false,
-      "evidence": "ESP:src/f4_command_registry.c:120",
+      "evidence": "ESP:src/f4_command_registry.c:136",
       "fields": [
         {
           "id": "iface",
@@ -3472,7 +3860,7 @@
       "privilege": "INTERNAL",
       "implemented": true,
       "sensitive": false,
-      "evidence": "ESP:src/f4_command_registry.c:121",
+      "evidence": "ESP:src/f4_command_registry.c:137",
       "fields": [
         {
           "id": "iface",
@@ -3537,7 +3925,7 @@
       "privilege": "STM_SESSION",
       "implemented": true,
       "sensitive": false,
-      "evidence": "ESP:src/f4_command_registry.c:122",
+      "evidence": "ESP:src/f4_command_registry.c:138",
       "fields": [
         {
           "id": "screenCode",
@@ -3581,7 +3969,7 @@
       "privilege": "STM_SESSION",
       "implemented": true,
       "sensitive": false,
-      "evidence": "ESP:src/f4_command_registry.c:123",
+      "evidence": "ESP:src/f4_command_registry.c:139",
       "fields": [
         {
           "id": "screenCode",
@@ -3631,7 +4019,7 @@
       "privilege": "STM_SESSION",
       "implemented": true,
       "sensitive": false,
-      "evidence": "ESP:src/f4_command_registry.c:124",
+      "evidence": "ESP:src/f4_command_registry.c:140",
       "fields": [
         {
           "id": "mode",
@@ -3680,7 +4068,7 @@
       "privilege": "STM_SESSION",
       "implemented": true,
       "sensitive": false,
-      "evidence": "ESP:src/f4_command_registry.c:125",
+      "evidence": "ESP:src/f4_command_registry.c:141",
       "fields": [
         {
           "id": "line",
@@ -3751,7 +4139,7 @@
       "privilege": "STM_SESSION",
       "implemented": true,
       "sensitive": false,
-      "evidence": "ESP:src/f4_command_registry.c:126",
+      "evidence": "ESP:src/f4_command_registry.c:142",
       "fields": [
         {
           "id": "connected",
@@ -3792,7 +4180,7 @@
       "privilege": "STM_SESSION",
       "implemented": true,
       "sensitive": false,
-      "evidence": "ESP:src/f4_command_registry.c:127",
+      "evidence": "ESP:src/f4_command_registry.c:143",
       "fields": [
         {
           "id": "data",
@@ -3824,7 +4212,7 @@
       "privilege": "INTERNAL",
       "implemented": false,
       "sensitive": false,
-      "evidence": "ESP:src/f4_command_registry.c:129",
+      "evidence": "ESP:src/f4_command_registry.c:145",
       "fields": [],
       "schema": "Request vacío.",
       "coverage": "form",
@@ -3849,7 +4237,7 @@
       "privilege": "INTERNAL",
       "implemented": false,
       "sensitive": false,
-      "evidence": "ESP:src/f4_command_registry.c:130",
+      "evidence": "ESP:src/f4_command_registry.c:146",
       "fields": [],
       "schema": "Request vacío.",
       "coverage": "form",
@@ -3874,7 +4262,7 @@
       "privilege": "INTERNAL",
       "implemented": false,
       "sensitive": false,
-      "evidence": "ESP:src/f4_command_registry.c:131",
+      "evidence": "ESP:src/f4_command_registry.c:147",
       "fields": [],
       "schema": "Request vacío.",
       "coverage": "form",
@@ -3899,7 +4287,7 @@
       "privilege": "INTERNAL",
       "implemented": false,
       "sensitive": false,
-      "evidence": "ESP:src/f4_command_registry.c:132",
+      "evidence": "ESP:src/f4_command_registry.c:148",
       "fields": [],
       "schema": "Request vacío.",
       "coverage": "form",
@@ -3924,7 +4312,7 @@
       "privilege": "INTERNAL",
       "implemented": false,
       "sensitive": false,
-      "evidence": "ESP:src/f4_command_registry.c:133",
+      "evidence": "ESP:src/f4_command_registry.c:149",
       "fields": [],
       "schema": "Request vacío.",
       "coverage": "form",
@@ -3949,7 +4337,7 @@
       "privilege": "INTERNAL",
       "implemented": false,
       "sensitive": false,
-      "evidence": "ESP:src/f4_command_registry.c:134",
+      "evidence": "ESP:src/f4_command_registry.c:150",
       "fields": [],
       "schema": "Request vacío.",
       "coverage": "form",
@@ -3974,7 +4362,7 @@
       "privilege": "INTERNAL",
       "implemented": false,
       "sensitive": false,
-      "evidence": "ESP:src/f4_command_registry.c:135",
+      "evidence": "ESP:src/f4_command_registry.c:151",
       "fields": [],
       "schema": "Request vacío.",
       "coverage": "form",
@@ -3999,7 +4387,7 @@
       "privilege": "INTERNAL",
       "implemented": true,
       "sensitive": false,
-      "evidence": "ESP:src/f4_command_registry.c:137",
+      "evidence": "ESP:src/f4_command_registry.c:153",
       "fields": [
         {
           "id": "original",
@@ -4037,7 +4425,7 @@
       "privilege": "INTERNAL",
       "implemented": true,
       "sensitive": false,
-      "evidence": "ESP:src/f4_command_registry.c:138",
+      "evidence": "ESP:src/f4_command_registry.c:154",
       "fields": [
         {
           "id": "original",
@@ -4057,344 +4445,7 @@
       "group": "ACK / NACK",
       "availability": "implemented",
       "registryImplemented": true
-    },
-    {
-      "id": "0x1D",
-      "name": "LINE_CALIBRATION_CONTROL",
-      "owner": "MCU",
-      "request": [
-        5,
-        5
-      ],
-      "response": [
-        168,
-        168
-      ],
-      "completion": "SAME_COMMAND",
-      "timeoutMs": 500,
-      "privilege": "STM_SESSION",
-      "implemented": true,
-      "sensitive": false,
-      "evidence": "F4:Core/Src/uner_app.c; ESP:src/f4_command_registry.c",
-      "fields": [
-        {
-          "id": "data",
-          "label": "operation + sessionId LE (hex)",
-          "type": "bytes",
-          "placeholder": "00 00 00 00 00"
-        }
-      ],
-      "schema": "[operation:u8 0 blanco/1 pista/2 OK/3 cancelar][sessionId:u32 LE]. Usar la interfaz de calibración para conservar propiedad de sesión.",
-      "coverage": "raw",
-      "group": "F4 / seguimiento",
-      "availability": "implemented",
-      "registryImplemented": true
-    },
-    {
-      "id": "0x1E",
-      "name": "GET_LINE_STATE",
-      "owner": "MCU",
-      "request": [
-        0,
-        0
-      ],
-      "response": [
-        168,
-        168
-      ],
-      "completion": "SAME_COMMAND",
-      "timeoutMs": 500,
-      "privilege": "STM_SESSION",
-      "implemented": true,
-      "sensitive": false,
-      "evidence": "F4:Core/Src/uner_app.c; ESP:src/f4_command_registry.c",
-      "fields": [],
-      "schema": "Estado de línea v1 de 168 bytes; lectura sin efectos.",
-      "coverage": "form",
-      "group": "F4 / seguimiento",
-      "availability": "implemented",
-      "registryImplemented": true
-    },
-    {
-      "id": "0x1F",
-      "name": "SET_LINE_FOLLOW",
-      "owner": "MCU",
-      "request": [
-        1,
-        1
-      ],
-      "response": [
-        168,
-        168
-      ],
-      "completion": "SAME_COMMAND",
-      "timeoutMs": 500,
-      "privilege": "STM_SESSION",
-      "implemented": true,
-      "sensitive": false,
-      "evidence": "F4:Core/Src/uner_app.c; ESP:src/f4_command_registry.c",
-      "fields": [
-        {
-          "id": "data",
-          "label": "enabled 00/01 (hex)",
-          "type": "bytes",
-          "placeholder": "00"
-        }
-      ],
-      "schema": "[enabled:u8 0/1]. Requiere FOLLOW, calibración y balance estable; detener conserva balance.",
-      "coverage": "raw",
-      "group": "F4 / seguimiento",
-      "availability": "implemented",
-      "registryImplemented": true
-    },
-    {
-      "id": "0x23",
-      "name": "GOTO_GET",
-      "owner": "STM",
-      "request": [
-        0,
-        0
-      ],
-      "response": [
-        128,
-        128
-      ],
-      "completion": "SAME_COMMAND",
-      "timeoutMs": 500,
-      "privilege": "STM_SESSION",
-      "implemented": true,
-      "sensitive": false,
-      "evidence": "F4:Core/Src/uner_app.c; ESP:src/f4_command_registry.c",
-      "fields": [],
-      "schema": "Estado común v1 de 128 bytes",
-      "coverage": "form",
-      "group": "GOTO y calibración de motores",
-      "availability": "implemented",
-      "registryImplemented": true
-    },
-    {
-      "id": "0x24",
-      "name": "GOTO_START",
-      "owner": "STM",
-      "request": [
-        8,
-        8
-      ],
-      "response": [
-        128,
-        128
-      ],
-      "completion": "SAME_COMMAND",
-      "timeoutMs": 500,
-      "privilege": "STM_SESSION",
-      "implemented": true,
-      "sensitive": false,
-      "evidence": "F4:Core/Src/uner_app.c; ESP:src/f4_command_registry.c",
-      "fields": [
-        {
-          "id": "payload",
-          "label": "Payload LE (hex)",
-          "type": "bytes"
-        }
-      ],
-      "schema": "x_cm f32 + y_cm f32 LE",
-      "coverage": "raw",
-      "group": "GOTO y calibración de motores",
-      "availability": "implemented",
-      "registryImplemented": true
-    },
-    {
-      "id": "0x25",
-      "name": "GOTO_CANCEL",
-      "owner": "STM",
-      "request": [
-        0,
-        0
-      ],
-      "response": [
-        128,
-        128
-      ],
-      "completion": "SAME_COMMAND",
-      "timeoutMs": 500,
-      "privilege": "STM_SESSION",
-      "implemented": true,
-      "sensitive": false,
-      "evidence": "F4:Core/Src/uner_app.c; ESP:src/f4_command_registry.c",
-      "fields": [],
-      "schema": "Cancelar intención; mantiene balance",
-      "coverage": "form",
-      "group": "GOTO y calibración de motores",
-      "availability": "implemented",
-      "registryImplemented": true
-    },
-    {
-      "id": "0x26",
-      "name": "GOTO_IR_CALIBRATION_SET",
-      "owner": "STM",
-      "request": [
-        186,
-        186
-      ],
-      "response": [
-        128,
-        128
-      ],
-      "completion": "SAME_COMMAND",
-      "timeoutMs": 500,
-      "privilege": "STM_SESSION",
-      "implemented": true,
-      "sensitive": false,
-      "evidence": "F4:Core/Src/uner_app.c; ESP:src/f4_command_registry.c",
-      "fields": [
-        {
-          "id": "payload",
-          "label": "Payload LE (hex)",
-          "type": "bytes"
-        }
-      ],
-      "schema": "v1 + cinco canales de 37 bytes, 2..8 muestras",
-      "coverage": "raw",
-      "group": "GOTO y calibración de motores",
-      "availability": "implemented",
-      "registryImplemented": true
-    },
-    {
-      "id": "0x27",
-      "name": "MOTOR_CALIBRATION_GET",
-      "owner": "STM",
-      "request": [
-        0,
-        0
-      ],
-      "response": [
-        128,
-        128
-      ],
-      "completion": "SAME_COMMAND",
-      "timeoutMs": 500,
-      "privilege": "STM_SESSION",
-      "implemented": true,
-      "sensitive": false,
-      "evidence": "F4:Core/Src/uner_app.c; ESP:src/f4_command_registry.c",
-      "fields": [],
-      "schema": "Estado común v1 de 128 bytes",
-      "coverage": "form",
-      "group": "GOTO y calibración de motores",
-      "availability": "implemented",
-      "registryImplemented": true
-    },
-    {
-      "id": "0x28",
-      "name": "MOTOR_CALIBRATION_CONTROL",
-      "owner": "STM",
-      "request": [
-        13,
-        13
-      ],
-      "response": [
-        128,
-        128
-      ],
-      "completion": "SAME_COMMAND",
-      "timeoutMs": 500,
-      "privilege": "STM_SESSION",
-      "implemented": true,
-      "sensitive": false,
-      "evidence": "F4:Core/Src/uner_app.c; ESP:src/f4_command_registry.c",
-      "fields": [
-        {
-          "id": "payload",
-          "label": "Payload LE (hex)",
-          "type": "bytes"
-        }
-      ],
-      "schema": "operation u8 (0 iniciar, 1 cancelar, 2 guardar/promediar, 3 guardar/reemplazar) + percent f32 + ramp_ms u32 + timeout_ms u32 LE",
-      "coverage": "raw",
-      "group": "GOTO y calibración de motores",
-      "availability": "implemented",
-      "registryImplemented": true
-    },
-    {
-      "id": "0x29",
-      "name": "MOTOR_PROFILE_GET",
-      "owner": "STM",
-      "request": [
-        0,
-        0
-      ],
-      "response": [
-        88,
-        88
-      ],
-      "completion": "SAME_COMMAND",
-      "timeoutMs": 500,
-      "privilege": "STM_SESSION",
-      "implemented": true,
-      "sensitive": false,
-      "evidence": "F4:Core/Src/uner_app.c; ESP:src/f4_command_registry.c",
-      "fields": [],
-      "schema": "Perfil v1 de 88 bytes",
-      "coverage": "form",
-      "group": "GOTO y calibración de motores",
-      "availability": "implemented",
-      "registryImplemented": true
-    },
-    {
-      "id": "0x2A",
-      "name": "MOTOR_PROFILE_SET",
-      "owner": "STM",
-      "request": [
-        88,
-        88
-      ],
-      "response": [
-        88,
-        88
-      ],
-      "completion": "SAME_COMMAND",
-      "timeoutMs": 500,
-      "privilege": "STM_SESSION",
-      "implemented": true,
-      "sensitive": false,
-      "evidence": "F4:Core/Src/uner_app.c; ESP:src/f4_command_registry.c",
-      "fields": [
-        {
-          "id": "payload",
-          "label": "Payload LE (hex)",
-          "type": "bytes"
-        }
-      ],
-      "schema": "Perfil v1 de 88 bytes; guardar desarmado",
-      "coverage": "raw",
-      "group": "GOTO y calibración de motores",
-      "availability": "implemented",
-      "registryImplemented": true
-    },
-    {
-      "id": "0x2B",
-      "name": "MPU_CALIBRATION_REQUEST",
-      "owner": "STM",
-      "request": [
-        0,
-        0
-      ],
-      "response": [
-        128,
-        128
-      ],
-      "completion": "SAME_COMMAND",
-      "timeoutMs": 500,
-      "privilege": "STM_SESSION",
-      "implemented": true,
-      "sensitive": false,
-      "evidence": "F4:Core/Src/uner_app.c; ESP:src/f4_command_registry.c",
-      "fields": [],
-      "schema": "Abre calibración MPU F4; desarma motores",
-      "coverage": "form",
-      "group": "GOTO y calibración de motores",
-      "availability": "implemented",
-      "registryImplemented": true
     }
-  ]
+  ],
+  "catalogUpdatedBy": "AMI-20261124-07"
 }

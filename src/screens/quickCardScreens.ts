@@ -31,13 +31,14 @@ export interface QuickCardDef {
 
 /** Orden estable: es parte del contrato de pantallas (navigation.md). */
 export const QUICK_CARDS: readonly QuickCardDef[] = [
+  // AMI-20261124-06: Favoritos primero, igual que DashboardQuickAction_t de F4.
+  { title: "Favoritos", icon: "Icon_Puzzle_bits", iconW: 16, iconH: 16 },
   { title: "Estabilizar", icon: "Icon_Balance_bits", iconW: 23, iconH: 16 },
   { title: "Modo", icon: "Icon_Refrescar_bits", iconW: 16, iconH: 16 },
   { title: "Motores", icon: "Icon_Motor_bits", iconW: 16, iconH: 16 },
   { title: "Seguir pista", icon: "Icon_Tool_bits", iconW: 16, iconH: 16 },
   { title: "Infrarrojos", icon: "Icon_Sensors_bits", iconW: 14, iconH: 16 },
   { title: "WiFi", icon: "Icon_Wifi_bits", iconW: 19, iconH: 16 },
-  { title: "Favoritos", icon: "Icon_Puzzle_bits", iconW: 16, iconH: 16 },
   { title: "Ajustes", icon: "Icon_Config_bits", iconW: 16, iconH: 16 },
 ];
 
@@ -120,9 +121,10 @@ export function footerNavCommands(leftLabel: string, rightLabel: string): OledCo
 }
 
 export function quickCardIndexForScreen(screenCode: number, reported?: number): number | undefined {
-  if (screenCode === SCREEN_CODE_CORE_STABILIZE_PROMPT) return 0;
-  if (screenCode === SCREEN_CODE_CORE_MODE_PROMPT) return 1;
-  if (screenCode === SCREEN_CODE_CORE_QUICK_CARDS && reported != null && reported >= 2 && reported < QUICK_CARDS.length) {
+  if (screenCode === SCREEN_CODE_CORE_STABILIZE_PROMPT) return 1;
+  if (screenCode === SCREEN_CODE_CORE_MODE_PROMPT) return 2;
+  if (screenCode === SCREEN_CODE_CORE_QUICK_CARDS && reported != null && reported >= 0 && reported < QUICK_CARDS.length
+      && reported !== 1 && reported !== 2) {
     return Math.trunc(reported);
   }
   return undefined;
@@ -138,19 +140,19 @@ export function buildQuickCardCommands(args: QuickCardArgs): OledCommand[] {
   let state = "--";
   let action = "Entrar";
   switch (index) {
-    case 0:
+    case 0: state = "ACCESOS PROPIOS"; break;
+    case 1:
       state = args.balanceArmed == null ? "--" : args.balanceArmed ? "BALANCE ACTIVO" : "BALANCE APAGADO";
       action = args.balanceArmed ? "Detener" : "Activar";
       break;
-    case 1:
+    case 2:
       state = args.carMode ?? "--";
       action = "Cambiar";
       break;
-    case 2: state = "PRUEBAS Y CALIB."; break;
-    case 3: state = "MODO FOLLOW"; break;
-    case 4: state = "LECTURA IR"; break;
-    case 5: state = args.wifiConnected == null ? "--" : args.wifiConnected ? "CONECTADO" : "SIN CONEXION"; break;
-    case 6: state = "ACCESOS PROPIOS"; break;
+    case 3: state = "PRUEBAS Y CALIB."; break;
+    case 4: state = "MODO FOLLOW"; break;
+    case 5: state = "LECTURA IR"; break;
+    case 6: state = args.wifiConnected == null ? "--" : args.wifiConnected ? "CONECTADO" : "SIN CONEXION"; break;
     case 7: state = "CONFIGURACION"; break;
     default: state = "SIN INDICE"; action = "Ver en el auto"; break;
   }
