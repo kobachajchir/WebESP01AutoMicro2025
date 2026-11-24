@@ -1,5 +1,6 @@
 import { DRACOLoader } from "three/addons/loaders/DRACOLoader.js";
 import { GLTFLoader, type GLTF } from "three/addons/loaders/GLTFLoader.js";
+import { fetchModelAsset, subscribeModelAsset } from "./modelAssetStore";
 
 type DecoderResponseType = "arraybuffer" | "text";
 type DecoderAsset = ArrayBuffer | string;
@@ -128,12 +129,23 @@ export class ResilientGLTFLoader extends GLTFLoader {
     const resourcePath = this.resourcePath || new URL(".", resourceBaseUrl).toString();
 
     this.manager.itemStart(absoluteUrl);
-    void fetchAssetWithRetry(absoluteUrl, "arraybuffer", {
+    // AMI-20261124-03: descarga compartida con la precarga y progreso real.
+    const unsubscribe = subscribeModelAsset(absoluteUrl, (state) => {
+      if (state.status === "downloading") {
+        onProgress?.(new ProgressEvent("progress", {
+          lengthComputable: state.total != null,
+          loaded: state.loaded,
+          total: state.total ?? 0,
+        }));
+      }
+    });
+    void fetchModelAsset(absoluteUrl, {
       headers: this.requestHeader,
       credentials: this.withCredentials ? "include" : "same-origin",
     })
+      .finally(unsubscribe)
       .then((asset) => {
-        const data = asset as ArrayBuffer;
+        const data = asset;
         onProgress?.(new ProgressEvent("load", {
           lengthComputable: true,
           loaded: data.byteLength,

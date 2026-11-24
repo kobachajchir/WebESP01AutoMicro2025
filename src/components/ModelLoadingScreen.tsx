@@ -2,6 +2,8 @@ import { useMemo } from "react";
 import { useThree } from "@react-three/fiber";
 import { Html } from "@react-three/drei";
 import AppLoadingScreen from "./AppLoadingScreen";
+import { useModelAssetProgress } from "../hooks/useModelAssetProgress";
+import { LOCAL_AUTO_MICRO_MODEL_URL } from "../utils/localModel";
 
 export default function ModelLoadingScreen({
   visible,
@@ -14,7 +16,12 @@ export default function ModelLoadingScreen({
 }) {
   const { gl } = useThree();
   const portal = useMemo(() => ({ current: gl.domElement.parentElement! }), [gl]);
+  // AMI-20261124-03: avance real de la descarga compartida del modelo.
+  const progress = useModelAssetProgress(LOCAL_AUTO_MICRO_MODEL_URL);
   if (!visible) return null;
+  const progressLabel = !failed && progress.status === "downloading"
+    ? ` · ${progress.percent != null ? `${progress.percent}% · ` : ""}${progress.text}`.replace(/ · $/, "")
+    : "";
   return (
     <Html
       fullscreen
@@ -24,7 +31,7 @@ export default function ModelLoadingScreen({
       style={{ pointerEvents: "none" }}
     >
       <AppLoadingScreen
-        label={customLabel ?? "Cargando modelo 3D local"}
+        label={`${customLabel ?? "Cargando modelo 3D local"}${progressLabel}`}
         className="model-loading-screen"
         showSpinner={!failed}
       />

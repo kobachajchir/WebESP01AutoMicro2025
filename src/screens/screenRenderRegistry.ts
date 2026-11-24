@@ -94,6 +94,7 @@ import {
   buildIdentifiedScreenCommands,
 } from "./identifiedScreens";
 import * as ScreenCodes from "./screenCodes";
+import { buildQuickCardCommands, quickCardIndexForScreen } from "./quickCardScreens";
 import {
   SCREEN_CODE_CONNECTIVITY_ESP_AP_STARTED,
   SCREEN_CODE_CONNECTIVITY_ESP_BOOT_RECEIVED,
@@ -274,8 +275,6 @@ const IDENTIFIED_MENUS: Record<number, IdentifiedMenuDefinition> = {
 };
 
 const IDENTIFIED_SCREENS: Record<number, IdentifiedScreenDefinition> = {
-  [ScreenCodes.SCREEN_CODE_CORE_STABILIZE_PROMPT]: { variant: "Stabilize prompt", category: "transient state screen", description: "Solicitud de estabilizacion previa al modo seleccionado.", lines: ["Estabilizar", "vehiculo"], footer: "Click: aceptar" },
-  [ScreenCodes.SCREEN_CODE_CORE_MODE_PROMPT]: { variant: "Mode prompt", category: "transient state screen", description: "Confirmacion local del modo del auto.", lines: ["Confirmar modo"], footer: "Click: aceptar" },
   [ScreenCodes.SCREEN_CODE_CONNECTIVITY_WIFI_DETAILS]: { variant: "WiFi details", category: "connectivity screen", description: "Detalle de la red WiFi seleccionada.", lines: ["Detalle WiFi", "Red seleccionada"], footer: "Click: volver" },
   [ScreenCodes.SCREEN_CODE_CONNECTIVITY_ESP_REBOOT_MODE]: { variant: "ESP reboot mode", category: "connectivity screen", description: "Seleccion o confirmacion del modo de reinicio ESP.", lines: ["Reinicio ESP", "Modo de arranque"], footer: "Click: volver" },
   [ScreenCodes.SCREEN_CODE_SENSORS_ROUTE_ALIGNMENT]: { variant: "Route alignment", category: "sensor screen", description: "Prueba de alineacion sobre la ruta.", lines: ["Test ruta", "Alineacion"], footer: "Click: volver" },
@@ -360,6 +359,16 @@ export function resolveOledScreen(input: ScreenRenderInput): ResolvedOledScreen 
       return resolved(input, "Dashboard", "dashboard screen", "buildScreen010101DashboardCommands", "Estado principal del STM: conectividad, modo del auto y accesos a Menu/Modo.", buildScreen010101DashboardCommands(readDashboardArgs(data)));
     case SCREEN_CODE_CORE_MODE_CHANGE:
       return resolved(input, "Mode change selector", "transient state screen", "buildScreen010102ModeChangeCommands", "Selector de modo del auto con flechas y confirmacion por encoder.", buildScreen010102ModeChangeCommands(readModeChangeArgs(data)));
+    case ScreenCodes.SCREEN_CODE_CORE_STABILIZE_PROMPT:
+    case ScreenCodes.SCREEN_CODE_CORE_MODE_PROMPT:
+    case ScreenCodes.SCREEN_CODE_CORE_QUICK_CARDS:
+      return resolved(input, "Tarjeta rapida", "quick action card", "buildQuickCardCommands", "Carrusel de tarjetas del dashboard (AMI-20261124-02): mismo diseno que la F4; la tarjeta 3..8 requiere el indice informado por el puente.", buildQuickCardCommands({
+        card: quickCardIndexForScreen(input.screenCode, readNumber(data.card) ?? readNumber(data.quickCard)),
+        available: readBoolean(data.available),
+        balanceArmed: readBoolean(data.balanceArmed) ?? readBoolean(data.balanceActive),
+        carMode: readString(data.carMode) ?? readString(data.mode),
+        wifiConnected: readBoolean(data.wifiConnected),
+      }));
     case SCREEN_CODE_CORE_REMOTE_MODE_CHANGED:
       return resolved(input, "Cambio de modo remoto", "notification", "buildScreen010105RemoteModeChangedNotificationCommands", "Aviso transitorio mostrado por F4 luego de aceptar un cambio de modo desde la Web.", buildScreen010105RemoteModeChangedNotificationCommands({ mode: readString(data.carMode) ?? readString(data.mode) ?? "MODO" }, progress));
     case SCREEN_CODE_CORE_MAIN_MENU:

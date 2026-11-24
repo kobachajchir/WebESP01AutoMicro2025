@@ -266,6 +266,30 @@ export const OLED_BITMAP_ASSETS: Record<OledBitmapName, OledBitmapAsset> = {
       ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff fc 07 ff ff ff ff ff ff ff ff ff ff ff ff ff ff e0 01 ff ff ff ff ff ff ff ff ff ff ff ff ff ff c0 00 ff ff ff ff ff ff ff ff ff ff ff ff ff ff 80 00 7f ff ff ff ff ff ff ff ff ff ff ff ff f1 00 80 3f ff ff ff ff ff ff ff ff ff ff ff ff ff c0 00 40 1f ff ff ff ff ff ff ff ff ff ff ff ff 1f 0c 10 0f ff ff ff ff ff ff ff ff ff ff ff fc 7f ce 08 07 ff ff ff ff ff ff ff ff ff ff ff f8 ff e3 8c 07 ff ff ff ff ff ff ff ff ff ff ff e3 ff f0 c4 03 ff ff ff ff ff ff ff ff ff ff ff cf ff fc 22 03 ff ff ff ff ff ff ff ff ff ff ff 3f ff ff 01 03 ff ff ff ff ff ff ff ff ff ff fc 7f fe 0f c1 81 ff ff ff ff ff ff ff ff ff ff f9 fe 7e 0f f0 81 ff ff ff ff ff ff ff ff ff ff e3 fc 3e 0f f8 80 ff ff ff ff ff ff ff ff ff ff 8f f3 cf ff fe 00 ff ff ff ff ff ff ff ff ff fe 3f cf e7 ff ff 40 ff ff ff ff ff ff ff ff ff fc 7f 1f fb ff fc 40 ff ff ff ff ff ff ff ff ff f1 fe 7f fb ff f8 40 ff ff ff ff ff ff ff ff ff e7 f8 ff ef ff e0 60 7f ff ff ff ff ff ff ff ff 9f f9 ff 9f ff 80 60 7f ff ff ff ff ff ff ff fe 7f fc fe 7f ff 00 60 ff ff ff ff ff ff ff ff f8 ff ff 3c ff fc 00 60 ff ff ff ff ff ff ff ff f1 ff ff 91 ff f0 00 20 ff ff ff ff ff ff ff ff c7 ff ff ef ff c0 00 41 ff ff ff ff ff ff ff ff 1f ff ff ff ff 80 00 41 ff ff ff ff ff ff ff fe 7f ff ff ff fe 00 00 03 ff ff ff ff ff ff ff f8 ff ff ff ff f8 00 00 07 ff ff ff ff ff ff e3 ff ff ff ff f0 00 00 0f ff ff ff ff ff ff 8f ff ff ff ff c0 00 00 7f ff ff ff ff ff ff 1f ff ff ff ff 00 00 3f ff ff ff ff ff ff fe 7f f9 ff ff fe 00 00 7f ff ff ff ff ff ff fc ff e0 7f ff f8 00 01 ff ff ff ff ff ff ff fc 07 e0 7f ff e0 00 07 ff ff ff ff ff ff ff f8 01 f0 ff ff 80 00 1f ff ff ff ff ff ff e0 00 ff ff ff 00 00 3f ff ff ff ff ff ff c0 00 7f ff fc 00 00 ff ff ff ff ff ff ff 80 00 3f ff f8 00 01 ff ff ff ff ff ff ff 80 10 1f ff e0 00 0f ff ff ff ff ff ff 82 08 0f ff 80 00 1f ff ff ff ff ff ff 0f 84 03 fe 00 00 7f ff ff ff ff ff ff 1c 62 01 fc 00 00 ff ff ff ff ff ff ff 19 01 02 30 00 03 ff ff ff ff ff ff ff 33 81 03 00 00 0f ff ff ff ff ff ff 33 a0 83 80 00 1f ff ff ff ff ff ff 31 94 81 80 00 7f ff ff ff ff ff ff 90 10 41 80 01 ff ff ff ff ff ff ff 90 18 20 80 07 ff ff ff ff ff ff ff 92 0c 20 80 1f ff ff ff ff ff ff ff 9b 04 20 80 3f ff ff ff ff ff ff ff 8b 00 00 80 7f ff ff ff ff ff ff ff c9 00 10 01 ff ff ff ff ff ff ff ff c4 1c 10 07 ff ff ff ff ff ff ff ff e0 1e 10 ff ff ff ff ff ff ff ff ff e2 1d 10 ff ff ff ff ff ff ff ff ff f1 19 10 ff ff ff ff ff ff ff ff ff f8 c3 01 ff ff ff ff ff ff ff ff ff fc 7e 01 ff ff ff ff ff ff ff ff ff fc 1c 03 ff ff ff ff ff ff ff ff ff fe 00 07 ff ff ff ff ff ff ff ff ff ff 00 0f ff ff ff ff ff ff ff ff ff ff c0 3f ff ff ff ff ff ff ff ff ff ff f8 ff ff
     `),
   },
+  /* AMI-20261124-02: iconos de las tarjetas rapidas, copiados de FirmwareF4/Core/Src/fonts.c. */
+  Icon_Balance_bits: {
+    name: "Icon_Balance_bits",
+    bytes: bytes(`
+      00 3e 00 80 c1 00 40 00 01 20 00 02 10 1c 04 10
+      63 04 08 41 08 88 80 08 ff ff 7f 88 80 08 08 41
+      08 10 63 04 10 1c 04 20 00 02 40 00 01 80 c1 00
+      00 3e 00
+    `),
+  },
+  Icon_Puzzle_bits: {
+    name: "Icon_Puzzle_bits",
+    bytes: bytes(`
+      00 00 00 03 80 07 80 03 f0 1f f0 1f f0 1f fc 07
+      fe 07 fc 1f f0 1f f0 1c f0 1c 60 1c 00 00 00 00
+    `),
+  },
+  Icon_Motor_bits: {
+    name: "Icon_Motor_bits",
+    bytes: bytes(`
+      00 00 00 00 80 07 e0 1f 2c 30 22 50 20 97 27 90
+      20 97 22 50 2c 30 e0 1f 80 07 00 00 00 00 00 00
+    `),
+  },
 };
 
 export function getOledBitmapAsset(name: string): OledBitmapAsset | undefined {

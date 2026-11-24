@@ -13,3 +13,7 @@ La central de mensajes del contrato compartido está en `../../AutoMicroContract
 ## AutoMicro Screen System
 
 Para pantallas, OLED, teclado, navegación o reportes de UI, leer la skill central `AutoMicroContracts/.agents/skills/automicro-screen-system/SKILL.md` en el repositorio hermano. Documentar payloads, transiciones y limitaciones remotas en Contracts. No ejecutar tests, compilaciones ni validaciones salvo pedido expreso.
+
+## Reforma AFR2 (AMI-20261124-01/02)
+
+Las pantallas OLED de `src/screens/` copian las de FirmwareF4 con las mismas coordenadas (skill `automicro-screen-authoring`). Componentes compartidos en `src/screens/quickCardScreens.ts`. Versión de producto única en `package.json` (`AutoMicroContracts/docs/VERSIONADO.md`).

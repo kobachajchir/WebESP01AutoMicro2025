@@ -1,4 +1,5 @@
-import { clear, clearBox, drawFrame, drawXbm, textAt } from "./helpers";
+import { clear, clearBox, drawFrame, drawXbm, setInverse, setWhite, textAt, textMaxAt } from "./helpers";
+import { headerCommands } from "./quickCardScreens";
 import {
   SCREEN_CODE_CONNECTIVITY_ESP_MENU,
   SCREEN_CODE_CONNECTIVITY_WIFI_MENU,
@@ -26,11 +27,24 @@ export interface MenuScreenArgs {
   items: MenuScreenItem[];
   selectedIndex?: number;
   firstVisibleIndex?: number;
+  /** Nombre del SubMenu F4 para la cabecera (AMI-20261124-02). */
+  title?: string;
 }
 
 const MENU_VISIBLE_ITEMS = 3;
-const MENU_ITEM_Y0 = 4;
-const MENU_ITEM_SPACING = 21;
+/* AMI-20261124-02: filas de 15 px bajo la cabecera invertida (F4 MENU_ITEM_Y0/SPACING). */
+const MENU_ITEM_Y0 = 18;
+const MENU_ITEM_SPACING = 15;
+const MENU_MARKER_X = 120;
+
+/** Titulos de cabecera: SubMenu.name de FirmwareF4 menu_definition.c. */
+const MENU_TITLES: Record<number, string> = {
+  [SCREEN_CODE_CORE_MAIN_MENU]: "Principal",
+  [SCREEN_CODE_CONNECTIVITY_WIFI_MENU]: "Wifi",
+  [SCREEN_CODE_CONNECTIVITY_ESP_MENU]: "Enlace ESP",
+  [SCREEN_CODE_SENSORS_MENU]: "Testeo",
+  [SCREEN_CODE_SETTINGS_MENU]: "Configuracion",
+};
 const MENU_CURSOR_X = 117;
 const MENU_CURSOR_WIDTH = 8;
 const MENU_CURSOR_HEIGHT = 16;
@@ -45,25 +59,32 @@ function visibleItems(items: MenuScreenItem[]): Array<MenuScreenItem & { sourceI
 function menuIconSize(iconRef?: string): { width: number; height: number } {
   if (iconRef === "Icon_Wifi_bits") return { width: 19, height: 16 };
   if (iconRef === "Icon_Sensors_bits") return { width: 14, height: 16 };
+  if (iconRef === "Icon_Encoder_bits") return { width: 13, height: 13 };
+  if (iconRef === "Icon_Smartphone_bits") return { width: 9, height: 16 };
+  if (iconRef === "Icon_Balance_bits") return { width: 23, height: 17 };
   return { width: 16, height: 16 };
 }
 
+/** Copia de FirmwareF4 OledUtils_DrawItem (AMI-20261124-02): fila invertida al estilo AFR2. */
 export function buildMenuItemCommands(item: MenuScreenItem, y: number, selected: boolean): OledCommand[] {
-  const commands: OledCommand[] = [...drawFrame(0, y - 3, 128, 20)];
+  const rowH = MENU_ITEM_SPACING;
+  const commands: OledCommand[] = [...clearBox(0, y, 128, rowH)];
+  let textX = 6;
 
   if (item.iconRef) {
     const icon = menuIconSize(item.iconRef);
-    commands.push(...drawXbm(6, y - 1, icon.width, icon.height, item.iconRef));
+    const drawH = Math.min(icon.height, rowH);
+    const iconY = y + (rowH > drawH ? Math.floor((rowH - drawH) / 2) : 0);
+    commands.push(...drawXbm(3, iconY, icon.width, drawH, item.iconRef));
+    textX = 3 + icon.width + 4;
   }
 
-  commands.push(...textAt(27, y + 3, item.label, "Font7x10"));
-
-  commands.push(...clearBox(MENU_CURSOR_X, y, MENU_CURSOR_WIDTH, MENU_CURSOR_HEIGHT));
+  const maxChars = Math.floor((MENU_MARKER_X - 2 - textX) / 7);
+  commands.push(...textMaxAt(textX, y + 3, item.label, maxChars, "Font7x10"));
 
   if (selected) {
-    commands.push(
-      ...drawXbm(MENU_CURSOR_X, y, MENU_CURSOR_WIDTH, MENU_CURSOR_HEIGHT, MENU_CURSOR_BITMAP),
-    );
+    commands.push(...textAt(MENU_MARKER_X, y + 3, ">", "Font7x10"));
+    commands.push(setInverse(), { type: "fillRect", x: 0, y, w: 128, h: rowH }, setWhite());
   }
 
   return commands;
@@ -79,6 +100,9 @@ export function buildMenuScreenCommands(args: MenuScreenArgs): OledCommand[] {
     MENU_VISIBLE_ITEMS,
   );
   const commands: OledCommand[] = [clear()];
+  const title = args.title ?? MENU_TITLES[args.screenCode] ?? "Menu";
+  const position = selectedVisibleIndex >= 0 && selectedVisibleIndex < menuItems.length ? selectedVisibleIndex + 1 : 0;
+  commands.push(...headerCommands(null, title, position, menuItems.length));
 
   for (let slot = 0; slot < MENU_VISIBLE_ITEMS; slot++) {
     const item = menuItems[firstVisibleIndex + slot];
