@@ -206,7 +206,7 @@ export function normalizeIrStreamPeriodMs(value: number): number {
 }
 
 export function decodeIrSnapshot(payload: Uint8Array): IrSnapshot | null {
-  if (payload.length !== IR_STREAM_LIMITS.PAYLOAD_BYTES) {
+  if (payload.length !== IR_STREAM_LIMITS.PAYLOAD_BYTES && payload.length !== 69) {
     return null;
   }
 

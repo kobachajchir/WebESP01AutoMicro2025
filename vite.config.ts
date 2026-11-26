@@ -11,7 +11,7 @@ export default defineConfig({
     viteSingleFile(),
     visualizer({
       filename: "stats.html",
-      open: true,
+      open: false,
       gzipSize: true,
     }),
   ],

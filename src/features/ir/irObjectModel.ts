@@ -1,5 +1,5 @@
-import type { IrSensorKey } from "../../api/UnerFrameV2";
-import { IR_CENTRAL_EMITTER_M, IR_EMITTER_GEOMETRY, IR_EMITTER_HALF_ANGLE_DEG, IR_MAX_RANGE_CM } from "./irEmitterGeometry";
+import type { IrSensorKey } from "../../api/UnerFrameV2.ts";
+import { IR_CENTRAL_EMITTER_M, IR_EMITTER_GEOMETRY, IR_EMITTER_HALF_ANGLE_DEG, IR_MAX_RANGE_CM } from "./irEmitterGeometry.ts";
 
 export const IR_OBJECT_ADC_MAX = 4095;
 export const IR_OBJECT_DETECTION_THRESHOLD = 130;

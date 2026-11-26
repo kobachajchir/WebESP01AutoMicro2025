@@ -16,6 +16,7 @@ import {
 } from "../src/features/ir/irCalibration.ts";
 import {
   IR_OBJECT_SENSOR_KEYS,
+  IR_OBJECT_SENSOR_LAYOUT,
   simulateIrObjectReadings,
 } from "../src/features/ir/irObjectModel.ts";
 import type { IrCalibrationSample } from "../src/features/ir/irCalibration.ts";
@@ -123,16 +124,15 @@ test("la curva medida reemplaza la caída ideal del simulador", () => {
   const calibration = buildIrForwardCalibration(profile);
   assert.ok(calibration);
 
-  const near = simulateIrObjectReadings(
-    { lateralCm: 0, forwardCm: 1 },
-    15,
-    { calibration },
-  );
-  const far = simulateIrObjectReadings(
-    { lateralCm: 0, forwardCm: 5 },
-    15,
-    { calibration },
-  );
+  const center = IR_OBJECT_SENSOR_LAYOUT.find(sensor => sensor.key === "objectCenter");
+  assert.ok(center);
+  const angle = center.bearingDeg * Math.PI / 180;
+  const pointAtDistance = (distance: number) => ({
+    lateralCm: distance * Math.sin(angle),
+    forwardCm: distance * Math.cos(angle),
+  });
+  const near = simulateIrObjectReadings(pointAtDistance(1), 15, { calibration });
+  const far = simulateIrObjectReadings(pointAtDistance(5), 15, { calibration });
 
   assert.ok(near.readings.objectCenter > far.readings.objectCenter);
   assert.ok(near.readings.objectCenter > 2500);

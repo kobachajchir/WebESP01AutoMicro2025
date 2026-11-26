@@ -335,10 +335,10 @@ function SortableBlock({
  {/* Progreso (SIEMPRE visible, también para stop) */}
  <div className="mt-1 h-2 w-full overflow-hidden rounded-full bg-[var(--ui-panel)] ring-1 ring-[var(--ui-ring)]">
  <div
- className={`h-full transition-all duration-300 ${
+ className={`h-full origin-left transition-transform duration-100 ease-linear motion-reduce:transition-none ${
  isPast || isActive ? "bg-cyan-300" : "bg-[var(--ui-panel-hover)]"
  }`}
- style={{ width: `${fill * 100}%` }}
+ style={{ transform: "scaleX(" + (fill * 100) / 100 + ")" }}
  />
  </div>
  </div>

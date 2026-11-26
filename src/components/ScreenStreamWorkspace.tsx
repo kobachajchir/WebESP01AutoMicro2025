@@ -9,6 +9,13 @@ import { ESP_COMMANDS } from "../protocol/wsApi";
 import { useIrEmitters } from "../contexts/IrEmittersContext";
 import { resolveOledScreen } from "../screens";
 import { holdRingCommands } from "../screens/quickCardScreens";
+import { lineReason } from "../features/lineFollow/useLineDevice";
+import {
+ SCREEN_CODE_LINE_CAL_TRACK,
+ SCREEN_CODE_LINE_CAL_WHITE,
+ SCREEN_CODE_LINE_NOTICE,
+ SCREEN_CODE_SETTINGS_ABOUT_REPO,
+} from "../screens/screenCodes";
 import OledCommandPreview from "./OledCommandPreview";
 import PinScreenModal from "./PinScreenModal";
 import useUser from "../contexts/UserContext";
@@ -194,6 +201,48 @@ export default function ScreenStreamWorkspace({
  const previewMeasureRef = useRef<HTMLDivElement | null>(null);
  const [previewHeight, setPreviewHeight] = useState<number>(256);
 
+ const lineScreenCode = currentScreen?.screenCode;
+ const [lineView, setLineView] = useState<{
+ code: number;
+ data: Record<string, unknown>;
+ } | null>(null);
+ useEffect(() => {
+ if (!connected || !remotePinAuthenticated ||
+ (lineScreenCode !== SCREEN_CODE_LINE_CAL_WHITE &&
+  lineScreenCode !== SCREEN_CODE_LINE_CAL_TRACK &&
+  lineScreenCode !== SCREEN_CODE_LINE_NOTICE)) {
+ setLineView(null);
+ return;
+ }
+ let active = true;
+ let timer: number | undefined;
+ const refresh = async () => {
+ try {
+ const result = await request<Record<string, unknown>>(ESP_COMMANDS.GET_LINE_STATE, {});
+ if (!active) return;
+ const reason = readFiniteNumber(result.followReason) || readFiniteNumber(result.calibrationReason);
+ setLineView({
+ code: lineScreenCode,
+ data: {
+ calibrationProgress: result.progress,
+ calibrationState: result.calibrationState,
+ calibrationPhase: result.phase,
+ lineMessage: reason ? lineReason(reason) : undefined,
+ },
+ });
+ } catch {
+ if (active) setLineView(null);
+ } finally {
+ if (active) timer = window.setTimeout(refresh, 650);
+ }
+ };
+ void refresh();
+ return () => {
+ active = false;
+ window.clearTimeout(timer);
+ };
+ }, [connected, remotePinAuthenticated, lineScreenCode, request]);
+
  const resolvedScreen = useMemo(
  () =>
  currentScreen
@@ -202,10 +251,12 @@ export default function ScreenStreamWorkspace({
  source: currentScreen.source,
  sourceName: currentScreen.sourceName,
  title: currentScreen.title,
- rawData: { ...currentScreen.rawData, irEmitters },
+ rawData: { ...currentScreen.rawData,
+ ...(lineView && lineView.code === currentScreen.screenCode ? lineView.data : {}),
+ irEmitters },
  })
  : null,
- [currentScreen, irEmitters],
+ [currentScreen, irEmitters, lineView],
  );
  useEffect(() => {
  if (!pressedAuxButtons.encoder) {
@@ -223,11 +274,12 @@ export default function ScreenStreamWorkspace({
  return () => window.clearInterval(timer);
  }, [pressedAuxButtons.encoder]);
 
+ const isRepositoryQr = currentScreen?.screenCode === SCREEN_CODE_SETTINGS_ABOUT_REPO;
  const previewCommands = useMemo(
  () => resolvedScreen
- ? (encoderHoldProgress === null ? resolvedScreen.commands : [...resolvedScreen.commands, ...holdRingCommands(encoderHoldProgress)])
+ ? (encoderHoldProgress === null || isRepositoryQr ? resolvedScreen.commands : [...resolvedScreen.commands, ...holdRingCommands(encoderHoldProgress)])
  : null,
- [resolvedScreen, encoderHoldProgress],
+ [resolvedScreen, encoderHoldProgress, isRepositoryQr],
  );
  const notificationRemainingMs = readFiniteNumber(currentScreen?.rawData?.remainingMs);
  const notificationTotalMs = readFiniteNumber(currentScreen?.rawData?.totalMs);
@@ -257,13 +309,7 @@ export default function ScreenStreamWorkspace({
  const [openPinValidationModal, setOpenPinValidationModal] = useState(false);
 
  const visibleButtonsCount = screenHasMenuItems
- ? Math.max(
- 1,
- visibleEndIndex >= visibleStartIndex
- ? visibleEndIndex - visibleStartIndex + 1
- : 0,
- Math.min(MENU_VISIBLE_ITEMS, itemsCount || MENU_VISIBLE_ITEMS),
- )
+ ? readFiniteNumber(currentScreen?.rawData?.visibleCount) ?? 0
  : 0;
 
  useEffect(() => {
@@ -1311,7 +1357,7 @@ export default function ScreenStreamWorkspace({
  : "border-cyan-300/20 bg-cyan-400/5 text-[var(--ui-muted)]"
  }`}
  >
- {remoteCommandStatus.message}
+ {!connected ? "Sin conexión con el equipo." : !remotePinAuthenticated ? "Se requiere una sesión F4 para controlar el OLED." : !currentScreen ? "Esperando una pantalla de la F4." : remoteCommandStatus.message}
  </div>
 
  <div className="mb-4 flex w-full flex-row flex-wrap items-center justify-center gap-4">

@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
+  IR_OBJECT_CONE_HALF_ANGLE_DEG,
   IR_OBJECT_SENSOR_LAYOUT,
   estimateIrObjectPosition,
   isPointInsideIrCone,
@@ -19,13 +20,13 @@ test("un punto fuera del alcance no activa sensores", () => {
   assert.deepEqual(new Set(Object.values(result.readings)), new Set([0]));
 });
 
-test("el límite angular usa una semiapertura de 15 grados", () => {
+test("el límite angular se mide desde el eje óptico del emisor", () => {
   const center = IR_OBJECT_SENSOR_LAYOUT.find(
     (sensor) => sensor.key === "objectCenter",
   );
   assert.ok(center);
   const forwardCm = 5;
-  const edgeX = Math.tan((15 * Math.PI) / 180) * forwardCm;
+  const edgeX = Math.tan((center.bearingDeg + IR_OBJECT_CONE_HALF_ANGLE_DEG) * Math.PI / 180) * forwardCm;
 
   assert.equal(
     isPointInsideIrCone(
@@ -45,22 +46,21 @@ test("el límite angular usa una semiapertura de 15 grados", () => {
   );
 });
 
-test("la respuesta es simétrica entre izquierda y derecha", () => {
-  const left = simulateIrObjectReadings(
-    { lateralCm: -3.5, forwardCm: 5 },
-    15,
-  );
-  const right = simulateIrObjectReadings(
-    { lateralCm: 3.5, forwardCm: 5 },
-    15,
-  );
-
-  assert.equal(
-    left.readings.objectLeftCenter,
-    right.readings.objectRightCenter,
-  );
-  assert.equal(left.readings.objectCenter, right.readings.objectCenter);
-  assert.equal(left.readings.objectLeft45, right.readings.objectRight45);
+test("dos emisores frontales responden igual a la misma distancia de sus propios ejes", () => {
+  const left = IR_OBJECT_SENSOR_LAYOUT.find(sensor => sensor.key === "objectLeftCenter");
+  const right = IR_OBJECT_SENSOR_LAYOUT.find(sensor => sensor.key === "objectRightCenter");
+  assert.ok(left && right);
+  const readingAlongAxis = (sensor: typeof left) => {
+    const angle = sensor.bearingDeg * Math.PI / 180;
+    const result = simulateIrObjectReadings({
+      lateralCm: sensor.offsetCm + 5 * Math.sin(angle),
+      verticalCm: sensor.verticalOffsetCm ?? 0,
+      forwardCm: (sensor.forwardOffsetCm ?? 0) + 5 * Math.cos(angle),
+    }, 15);
+    return result.readings[sensor.key];
+  };
+  assert.ok(readingAlongAxis(left) > 0);
+  assert.equal(readingAlongAxis(left), readingAlongAxis(right));
 });
 
 test("un único cono activo produce una estimación ambigua", () => {
@@ -77,7 +77,7 @@ test("un único cono activo produce una estimación ambigua", () => {
 });
 
 test("dos conos superpuestos permiten recuperar una posición aproximada", () => {
-  const target = { lateralCm: 1.75, forwardCm: 8 };
+  const target = { lateralCm: -0.5, forwardCm: 8 };
   const simulated = simulateIrObjectReadings(target, 15);
   const estimated = estimateIrObjectPosition(simulated.readings, 15);
 
@@ -120,7 +120,7 @@ test("la detección calibrada descuenta el baseline antes de activar sensores", 
 
 test("la polaridad ADC menor igual detecta una presencia cercana", () => {
   const calibration = calibrationWithPolarity("lower-is-closer", 3600, 700);
-  const target = { lateralCm: 1.75, forwardCm: 8 };
+  const target = { lateralCm: -0.5, forwardCm: 8 };
   const simulated = simulateIrObjectReadings(target, 15, { calibration });
   const estimated = estimateIrObjectPosition(simulated.readings, 15, {
     calibration,

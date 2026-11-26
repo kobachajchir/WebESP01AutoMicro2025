@@ -25,6 +25,7 @@ export default function ModelPrefetcher() {
     const start = () => {
       if (started.current) return;
       started.current = true;
+      unsubscribe?.();
       unsubscribe = subscribeModelAsset(LOCAL_AUTO_MICRO_MODEL_URL, (state) => {
         if (state.status === "downloading") {
           const percent = modelProgressPercent(state);

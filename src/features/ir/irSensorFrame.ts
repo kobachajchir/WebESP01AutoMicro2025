@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import type { IrObjectPoint } from "./irObjectModel";
+import type { IrObjectPoint } from "./irObjectModel.ts";
 
 export interface IrSensorRigEulerDeg {
   yaw: number;

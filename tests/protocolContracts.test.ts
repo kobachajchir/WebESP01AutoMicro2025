@@ -161,3 +161,17 @@ test("acciones STM distinguen evento no consumido de sesion vencida", () => {
   assert.equal(unauthorized.reauthenticationRequired, true);
   assert.equal(unauthorized.refreshScreen, false);
 });
+
+test("IR extended frame carries the firmware pose without changing the old offsets", () => {
+  const payload = new Uint8Array(69);
+  const view = new DataView(payload.buffer);
+  payload[56] = 1;
+  view.setFloat32(57, 0.75, true);
+  view.setFloat32(61, -1.25, true);
+  view.setFloat32(65, 0.5, true);
+  assert.deepEqual(decodeIrSnapshot(payload).pose, { x: 0.75, z: -1.25, theta: 0.5 });
+  assert.equal(decodeIrSnapshot(payload.subarray(0, 56)).pose, undefined);
+  assert.throws(() => decodeIrSnapshot(payload.subarray(0, 68)), RangeError);
+  payload[56] = 0;
+  assert.equal(decodeIrSnapshot(payload).pose, null);
+});

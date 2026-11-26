@@ -99,7 +99,6 @@ const Home: React.FC = () => {
  } = useScreenStreamModal();
  const { currentScreen } = useScreen();
  const { mode: carMode, status: carModeStatus, setCarMode } = useCarMode();
- const [on, setOn] = useState(false);
  const [openInfoModal, setOpenInfoModal] = useState(false);
  const [openSettingsModal, setOpenSettingsModal] = useState(false);
  const [settingsTab, setSettingsTab] = useState<SettingsTab>("settings");
@@ -137,8 +136,6 @@ const Home: React.FC = () => {
  createEmptyQtUsbDiagnostics(),
  );
 
- // Refs para el timer del parpadeo
- const blinkIntervalRef = useRef<number | null>(null);
  const webAliveSaveTimerRef = useRef<number | null>(null);
  const preferencesLoadedRef = useRef(false);
  const modeMenuRef = useRef<HTMLDivElement | null>(null);
@@ -359,34 +356,9 @@ const Home: React.FC = () => {
  }, WEB_ALIVE_SAVE_DEBOUNCE_MS);
  }, [connected, remotePinAuthenticated, request, setHeartbeatInterval]);
 
- // Suscribirse a heartbeats recibidos
- // Efecto para el parpadeo del LED
- useEffect(() => {
- if (blinkIntervalRef.current) {
- clearInterval(blinkIntervalRef.current);
- }
-
- if (!connected) return; // si no hay conexión → no titila
-
- setOn(true); // arranca encendido
- blinkIntervalRef.current = setInterval(
- () => setOn((v) => !v),
- heartbeatConfig.intervalMs
- );
-
- return () => {
- if (blinkIntervalRef.current) {
- clearInterval(blinkIntervalRef.current);
- }
- };
- }, [connected, heartbeatConfig.intervalMs]);
-
  // Cleanup cuando se desmonta el componente
  useEffect(() => {
  return () => {
- if (blinkIntervalRef.current) {
- clearInterval(blinkIntervalRef.current);
- }
  if (webAliveSaveTimerRef.current !== null) {
  clearTimeout(webAliveSaveTimerRef.current);
  }
@@ -673,8 +645,9 @@ const Home: React.FC = () => {
  aria-label="Abrir configuracion de heartbeat y watchdog"
  >
  <span
+ key={lastHeartbeatAt ?? "idle"}
  className={`home-status-dot home-health-status__pulse home-status-dot--${connectionTone} ${
- connected && on ? "home-status-dot--live" : ""
+ connected && lastHeartbeatAt != null ? "home-status-dot--live" : ""
  }`}
  aria-hidden="true"
  />

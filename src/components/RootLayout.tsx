@@ -1,6 +1,6 @@
 // src/layouts/RootLayout.tsx
 import { useLocation, useOutlet } from "react-router-dom";
-import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
+import { motion, useReducedMotion } from "framer-motion";
 import ApProvisioningGate from "./ApProvisioningGate";
 
 export default function RootLayout() {
@@ -16,18 +16,15 @@ export default function RootLayout() {
   return (
     <main className="app-shell app-route-shell">
       <ApProvisioningGate />
-      <AnimatePresence initial={false} mode="wait">
-        <motion.div
-          key={location.pathname}
-          initial={away}
-          animate={resting}
-          exit={away}
-          transition={{ duration: reduceMotion ? 0.12 : 0.18, ease: [0.23, 1, 0.32, 1] }}
-          className="app-route-view"
-        >
-          {outlet}
-        </motion.div>
-      </AnimatePresence>
+      <motion.div
+        key={location.pathname}
+        initial={away}
+        animate={resting}
+        transition={{ duration: reduceMotion ? 0.12 : 0.18, ease: [0.23, 1, 0.32, 1] }}
+        className="app-route-view"
+      >
+        {outlet}
+      </motion.div>
     </main>
   );
 }

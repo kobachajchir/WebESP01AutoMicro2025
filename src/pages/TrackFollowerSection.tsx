@@ -1,4 +1,4 @@
-import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { ComponentRef, ReactNode } from "react";
 import { useFrame, useLoader, useThree } from "@react-three/fiber";
 import { OrbitControls } from "@react-three/drei";
@@ -38,6 +38,7 @@ import { IR_MAX_RANGE_CM, MODEL_GROUND_Y_M } from "../features/ir/irEmitterGeome
 import Modal from "../components/modal";
 import LineFollowPanel from "../features/lineFollow/LineFollowPanel";
 import ThemeModeToggleCard from "../components/ThemeModeToggleCard";
+import { useReducedMotion } from "framer-motion";
 import { curvatureText, shapeTrack } from "../features/lineFollow/lineTrack";
 import { toast } from "sonner";
 
@@ -127,6 +128,7 @@ export default function TrackFollowerSection() {
   const { state: emitters } = useIrEmitters();
   const modelUrl = LOCAL_AUTO_MICRO_MODEL_URL;
   const poseRef = useRef<TrackPose>({ x: 0, z: 0, theta: 0, seq: 0 });
+  const firmwareOriginRef = useRef<{ x: number; z: number } | null>(null);
   const segmentRef = useRef(0);
   const lastPointRef = useRef<TrackPoint | null>(null);
   const demoSeqRef = useRef(0);
@@ -147,7 +149,8 @@ export default function TrackFollowerSection() {
   const [recording, setRecording] = useState(false);
   const [paused, setPaused] = useState(false);
   const [trackPoints, setTrackPoints] = useState<TrackPoint[]>([]);
-  const trackCurvature = useMemo(() => shapeTrack(trackPoints.slice(-420)).curvature, [trackPoints]);
+  const shapedTrack = useMemo(() => shapeTrack(trackPoints.slice(-420)), [trackPoints]);
+  const trackCurvature = shapedTrack.curvature;
   const [obstacles, setObstacles] = useState<ObstaclePoint[]>([]);
   const [pose, setPose] = useState<TrackPose>(() => poseRef.current);
   const [lastIr, setLastIr] = useState<IrSnapshot>(() =>
@@ -219,6 +222,22 @@ export default function TrackFollowerSection() {
 
       if (paused) {
         return;
+      }
+
+      if (source === "real" && snapshot.pose !== undefined) {
+        if (snapshot.pose === null) {
+          if (lastPointRef.current) segmentRef.current += 1;
+          lastPointRef.current = null;
+          return;
+        }
+        firmwareOriginRef.current ??= { x: snapshot.pose.x, z: snapshot.pose.z };
+        poseRef.current = {
+          x: snapshot.pose.x - firmwareOriginRef.current.x,
+          z: snapshot.pose.z - firmwareOriginRef.current.z,
+          theta: snapshot.pose.theta,
+          seq: snapshot.sampleSeq,
+        };
+        setPose(poseRef.current);
       }
 
       const observation = deriveLineObservation(snapshot);
@@ -344,7 +363,8 @@ export default function TrackFollowerSection() {
     const currentPose = poseRef.current;
     const step = source === "simulado" ? TRACK_STEP_SIM_M : TRACK_STEP_REAL_M;
     const correction = clamp(observation.lateralM * -2.4, -0.045, 0.045);
-    const nextTheta = currentPose.theta + correction;
+    const useFirmwarePose = source === "real" && snapshot.pose != null;
+    const nextTheta = useFirmwarePose ? currentPose.theta : currentPose.theta + correction;
     const forward = {
       x: Math.sin(nextTheta),
       z: -Math.cos(nextTheta),
@@ -354,8 +374,8 @@ export default function TrackFollowerSection() {
       z: Math.sin(nextTheta),
     };
     const nextPose = {
-      x: currentPose.x + forward.x * step,
-      z: currentPose.z + forward.z * step,
+      x: currentPose.x + (useFirmwarePose ? 0 : forward.x * step),
+      z: currentPose.z + (useFirmwarePose ? 0 : forward.z * step),
       theta: nextTheta,
       seq: snapshot.sampleSeq,
     };
@@ -420,6 +440,7 @@ export default function TrackFollowerSection() {
   }
 
   function resetSession() {
+    firmwareOriginRef.current = null;
     poseRef.current = { x: 0, z: 0, theta: 0, seq: 0 };
     segmentRef.current = 0;
     lastPointRef.current = null;
@@ -532,6 +553,7 @@ export default function TrackFollowerSection() {
               <TrackMapScene
                 modelUrl={modelUrl}
                 points={trackPoints}
+                shape={shapedTrack}
                 obstacles={obstacles}
                 pose={pose}
                 cameraMode={cameraMode}
@@ -634,11 +656,10 @@ export default function TrackFollowerSection() {
 
             <PanelCard title="Modelo de mapeo" kicker="Contrato actual">
               <p className="track-note">
-                El control de línea sigue siendo autoridad del STM32. Esta pantalla reconstruye
-                visualmente la pista desde IR y deja marcada la odometría real como pendiente.
+                La cinta combina los sensores IR con la estimación inercial de la F4 cuando está disponible.
               </p>
-              <StatusPair label="Odometría" value="Pendiente" tone="warn" />
-              <StatusPair label="Pose usada" value="Host visual" tone="info" />
+              <StatusPair label="Pose usada" value={simulationEnabled ? "Simulación" : lastIr.pose
+                ? "Estimación F4" : lastIr.pose === null ? "Sin pose válida" : "Estimación Web (firmware anterior)"} tone="info" />
               <StatusPair label="Separación mínima" value="8 mm" />
               <StatusPair label="Confianza mínima" value="60%" />
             </PanelCard>
@@ -776,6 +797,7 @@ function projectObstacle(
 function TrackMapScene({
   modelUrl,
   points,
+  shape,
   obstacles,
   pose,
   cameraMode,
@@ -787,6 +809,7 @@ function TrackMapScene({
 }: {
   modelUrl: string;
   points: TrackPoint[];
+  shape: ReturnType<typeof shapeTrack>;
   obstacles: ObstaclePoint[];
   pose: TrackPose;
   cameraMode: CameraMode | null;
@@ -799,6 +822,7 @@ function TrackMapScene({
   return (
     <>
       <WebGLCanvas
+        frameloop="demand"
         camera={{ position: [0, 4.8, 0.01], fov: 42, near: 0.05, far: 90 }}
         onCreated={({ gl }) => {
           gl.outputColorSpace = THREE.SRGBColorSpace;
@@ -814,7 +838,7 @@ function TrackMapScene({
         <directionalLight position={[-4, 2, -3]} intensity={1.6} color="#67e8f9" />
         <TrackCameraRig pose={pose} mode={cameraMode} onManualCameraChange={onManualCameraChange} />
         <TrackGround />
-        {renderMode === "ribbon" ? <TrackRibbon points={points} /> : <TrackPointInstances points={points} />}
+        {renderMode === "ribbon" ? <TrackRibbon shape={shape} /> : <TrackPointInstances points={points} />}
         <ObstacleInstances obstacles={obstacles} />
         <ModelLoadBoundary modelUrl={modelUrl}>
         <Suspense fallback={<><FallbackRobotMarker pose={pose} latestLine={latestLine} /><ModelLoadingScreen visible /></>}>
@@ -837,7 +861,9 @@ function TrackCameraRig({ pose, mode, onManualCameraChange }: {
   mode: CameraMode | null;
   onManualCameraChange: () => void;
 }) {
-  const { camera } = useThree();
+  const { camera, invalidate } = useThree();
+  const reducedMotion = useReducedMotion();
+  const chaseView = useMemo(() => mode ? trackCameraView(pose, mode) : null, [pose, mode]);
   const controlsRef = useRef<ComponentRef<typeof OrbitControls>>(null);
   const manualControlRef = useRef(false);
   const currentPoseRef = useRef(pose);
@@ -862,18 +888,25 @@ function TrackCameraRig({ pose, mode, onManualCameraChange }: {
     camera.updateProjectionMatrix();
   }, [camera, mode]);
 
+  useEffect(() => { invalidate(); }, [chaseView, invalidate]);
+
   useFrame((_, dt) => {
     const controls = controlsRef.current;
-    if (!mode || mode === "orbit" || manualControlRef.current || !controls) return;
-    const view = trackCameraView(pose, mode);
-    const alpha = 1 - Math.exp(-dt * (mode === "chase" ? 6.2 : 4.2));
-    camera.position.lerp(view.position, alpha);
-    controls.target.copy(view.target);
+    if (!chaseView || mode === "orbit" || manualControlRef.current || !controls) return;
+    const moving = camera.position.distanceToSquared(chaseView.position) > 1e-6;
+    if (!moving && controls.target.equals(chaseView.target)) return;
+    if (moving && !reducedMotion) {
+      const alpha = 1 - Math.exp(-dt * (mode === "chase" ? 6.2 : 4.2));
+      camera.position.lerp(chaseView.position, alpha);
+      invalidate();
+    } else {
+      camera.position.copy(chaseView.position);
+    }
+    controls.target.copy(chaseView.target);
     controls.update();
-    camera.updateProjectionMatrix();
   });
 
-  return <OrbitControls ref={controlsRef} enableDamping dampingFactor={0.08}
+  return <OrbitControls ref={controlsRef} enableDamping={!reducedMotion} dampingFactor={0.08}
     enablePan screenSpacePanning enableRotate enableZoom
     mouseButtons={{ LEFT: THREE.MOUSE.ROTATE, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: THREE.MOUSE.PAN }}
     onStart={() => { manualControlRef.current = true; }}
@@ -974,34 +1007,53 @@ function ribbonPieces(path: Array<[number, number]>, keyPrefix: string) {
   });
 }
 
-function TrackRibbon({ points }: { points: TrackPoint[] }) {
-  const shape = useMemo(() => shapeTrack(points.slice(-420)), [points]);
+function TrackRibbon({ shape }: { shape: ReturnType<typeof shapeTrack> }) {
   const pieces = useMemo(
-    () => shape.segments.flatMap((segment, index) => ribbonPieces(segment, `s${index}`)),
+    () => shape.segments.flatMap((segment, index) => ribbonPieces(segment, "s" + index))
+      .filter((piece) => piece.length > 0.0005 && piece.length < 0.12),
     [shape],
   );
-  const ahead = useMemo(() => ribbonPieces(shape.ahead, "ahead"), [shape]);
+  const ahead = useMemo(
+    () => ribbonPieces(shape.ahead, "ahead").filter((_, index) => index % 2 === 0),
+    [shape],
+  );
 
   return (
     <group>
-      {pieces.map((piece) =>
-        piece.length > 0.0005 && piece.length < 0.12 ? (
-          <mesh key={piece.id} position={[piece.x, 0.008, piece.z]} rotation={[0, piece.theta, 0]}>
-            {/* +2 mm de largo: las piezas se solapan y la cinta se ve continua. */}
-            <boxGeometry args={[0.058, 0.004, piece.length + 0.002]} />
-            <meshStandardMaterial color="#0ea5e9" emissive="#082f49" opacity={0.78} transparent />
-          </mesh>
-        ) : null,
-      )}
-      {ahead.map((piece, index) =>
-        index % 2 === 0 ? (
-          <mesh key={piece.id} position={[piece.x, 0.007, piece.z]} rotation={[0, piece.theta, 0]}>
-            <boxGeometry args={[0.04, 0.003, piece.length]} />
-            <meshStandardMaterial color="#38bdf8" emissive="#0c4a6e" opacity={0.32} transparent />
-          </mesh>
-        ) : null,
-      )}
+      <RibbonInstances pieces={pieces} projected={false} />
+      <RibbonInstances pieces={ahead} projected />
     </group>
+  );
+}
+
+function RibbonInstances({ pieces, projected }: {
+  pieces: ReturnType<typeof ribbonPieces>;
+  projected: boolean;
+}) {
+  const meshRef = useRef<THREE.InstancedMesh>(null);
+  const { invalidate } = useThree();
+  useLayoutEffect(() => {
+    const mesh = meshRef.current;
+    if (!mesh) return;
+    const transform = new THREE.Object3D();
+    pieces.forEach((piece, index) => {
+      transform.position.set(piece.x, projected ? 0.007 : 0.008, piece.z);
+      transform.rotation.y = piece.theta;
+      transform.scale.z = piece.length + (projected ? 0 : 0.002);
+      transform.updateMatrix();
+      mesh.setMatrixAt(index, transform.matrix);
+    });
+    mesh.count = pieces.length;
+    mesh.instanceMatrix.needsUpdate = true;
+    invalidate();
+  }, [invalidate, pieces, projected]);
+
+  return (
+    <instancedMesh ref={meshRef} args={[undefined, undefined, Math.max(1, pieces.length)]} frustumCulled={false}>
+      <boxGeometry args={[projected ? 0.04 : 0.058, projected ? 0.003 : 0.004, 1]} />
+      <meshStandardMaterial color={projected ? "#38bdf8" : "#0ea5e9"}
+        emissive={projected ? "#0c4a6e" : "#082f49"} opacity={projected ? 0.32 : 0.78} transparent />
+    </instancedMesh>
   );
 }
 

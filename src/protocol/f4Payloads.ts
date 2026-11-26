@@ -60,6 +60,7 @@ export interface IrSnapshot {
   lineWidthMm: number;
   lateralErrorMm: number;
   lateralErrorNorm: number;
+  pose?: { x: number; z: number; theta: number } | null;
 }
 
 export interface StreamSetAck {
@@ -179,7 +180,12 @@ export function decodeMpuSnapshot(payload: Uint8Array): MpuSnapshot {
 }
 
 export function decodeIrSnapshot(payload: Uint8Array): IrSnapshot {
-  const view = exactView(payload, 56, "IR");
+  const extended = payload.byteLength === 69;
+  const view = exactView(payload, extended ? 69 : 56, "IR");
+  const pose = extended && view.getUint8(56) === 1
+    ? { x: view.getFloat32(57, true), z: view.getFloat32(61, true), theta: view.getFloat32(65, true) }
+    : null;
+  if (pose) ensureFinite([pose.x, pose.z, pose.theta], "Pose IR");
   const raw = readSensorArray(view, 10);
   const norm = readSensorArray(view, 26);
   const lateralErrorMm = view.getFloat32(48, true);
@@ -201,6 +207,7 @@ export function decodeIrSnapshot(payload: Uint8Array): IrSnapshot {
     lineWidthMm: view.getUint16(46, true),
     lateralErrorMm,
     lateralErrorNorm,
+    ...(extended ? { pose } : {}),
   };
 }
 
@@ -393,6 +400,7 @@ export function parseIrData(value: unknown): IrSnapshot {
     lineWidthMm: number(data.lineWidthMm, "lineWidthMm"),
     lateralErrorMm: number(data.lateralErrorMm, "lateralErrorMm"),
     lateralErrorNorm: number(data.normalizedLateralError, "normalizedLateralError"),
+    ...(data.pose === undefined ? {} : { pose: parseIrPose(data.pose) }),
   };
 }
 
@@ -427,4 +435,10 @@ function numericArray(value: unknown, length: number, label: string): number[] {
     throw new TypeError(`${label}: vector invalido`);
   }
   return value as number[];
+}
+
+function parseIrPose(value: unknown): IrSnapshot["pose"] {
+  if (value === null) return null;
+  const pose = record(value, "pose IR");
+  return { x: number(pose.x, "x"), z: number(pose.z, "z"), theta: number(pose.theta, "theta") };
 }

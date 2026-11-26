@@ -1,5 +1,5 @@
-import { createEmptyIrCalibrationProfile, parseIrCalibrationProfile } from "./irCalibration";
-import type { IrCalibrationProfile } from "./irCalibration";
+import { createEmptyIrCalibrationProfile, parseIrCalibrationProfile } from "./irCalibration.ts";
+import type { IrCalibrationProfile } from "./irCalibration.ts";
 
 export const IR_CALIBRATION_STORAGE_KEY = "uner.ir-object-calibration.v1";
 

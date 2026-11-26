@@ -111,9 +111,13 @@ export const ScreenProvider: React.FC<ScreenProviderProps> = ({ children }) => {
         carMode: effectiveCarMode,
         sensoresVisible: effectiveCarMode === "TEST",
       });
-      setCurrentScreen((previousScreen) =>
-        preservePreviousMenuCountForShortSelection(nextScreen, previousScreen),
-      );
+      setCurrentScreen((previousScreen) => {
+        if (baseScreen.screenCode === SCREEN_CODE_CORE_DASHBOARD && report.payload?.length === 6 &&
+            previousScreen?.screenCode === baseScreen.screenCode) {
+          return { ...nextScreen, rawData: { ...previousScreen.rawData, ...nextScreen.rawData } };
+        }
+        return preservePreviousMenuCountForShortSelection(nextScreen, previousScreen);
+      });
       return true;
     },
     [applyCarModeValue, carMode, wifiCredentials],
@@ -339,16 +343,19 @@ function enrichCurrentScreen(
       : rawPage;
 
   const currentMenuPage = Math.min(selectedMenuPage, totalMenuPages);
-  const firstVisibleIndex = hasMenuItems
+  const screenData = toRecord(rawData);
+  const windowStart = readNumber(screenData?.firstVisibleIndex);
+  const windowCount = readNumber(screenData?.visibleCount);
+  const hasReportedWindow = hasMenuItems && windowStart !== undefined && windowCount !== undefined &&
+    Number.isInteger(windowStart) && Number.isInteger(windowCount) &&
+    windowStart >= 0 && windowCount > 0 && windowCount <= MENU_ITEMS_PER_PAGE &&
+    windowStart + windowCount <= itemsCount;
+  const firstVisibleIndex = hasReportedWindow ? windowStart : hasMenuItems
     ? (currentMenuPage - 1) * MENU_ITEMS_PER_PAGE
     : 0;
-
-  const visibleStartIndex = hasMenuItems
-    ? firstVisibleIndex + 1
-    : 0;
-
+  const visibleStartIndex = hasMenuItems ? firstVisibleIndex + 1 : 0;
   const visibleEndIndex = hasMenuItems
-    ? Math.min(itemsCount, visibleStartIndex + MENU_ITEMS_PER_PAGE - 1)
+    ? Math.min(itemsCount, firstVisibleIndex + (hasReportedWindow ? windowCount : MENU_ITEMS_PER_PAGE))
     : 0;
 
   const isValidationScreen = isPermissionValidationScreenCode(
@@ -364,6 +371,7 @@ function enrichCurrentScreen(
     rawData: enrichRawScreenData(rawData, {
       carMode: globalMeta.carMode,
       firstVisibleIndex,
+      visibleCount: hasReportedWindow ? windowCount : undefined,
       hasMenuItems,
       itemsCount,
       selectedIndex,
@@ -387,6 +395,7 @@ function enrichRawScreenData(
   meta: {
     carMode: CarModeLabel;
     firstVisibleIndex: number;
+    visibleCount?: number;
     hasMenuItems: boolean;
     itemsCount: number;
     sensoresVisible: boolean;
@@ -401,6 +410,8 @@ function enrichRawScreenData(
   enriched.itemsCount = meta.itemsCount;
   enriched.hasMenuItems = meta.hasMenuItems;
   enriched.firstVisibleIndex = meta.firstVisibleIndex;
+  if (meta.visibleCount === undefined) delete enriched.visibleCount;
+  else enriched.visibleCount = meta.visibleCount;
   enriched.sensoresVisible = meta.sensoresVisible;
   enriched.carMode = meta.carMode === "UNKNOWN" ? "IDLE" : meta.carMode;
 

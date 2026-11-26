@@ -67,7 +67,13 @@ test("todos los screenCodes concretos de F4 resuelven a comandos OLED Web", asyn
     await vite.close();
   });
 
+  const actionOnly = new Set([
+    "SCREEN_CODE_CONNECTIVITY_WIFI_RETRY",
+    "SCREEN_CODE_SETTINGS_PREFS_WIFI_AP_FALLBACK",
+    "SCREEN_CODE_LINE_FOLLOW",
+  ]);
   for (const { name, value } of readFirmwareScreenCodes()) {
+    if (actionOnly.has(name)) continue;
     const resolved = resolveOledScreen({ screenCode: value });
     assert.ok(
       resolved,

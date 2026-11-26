@@ -2930,6 +2930,7 @@ function MotorTopView3D({
  return (
  <>
  <WebGLCanvas
+ frameloop="demand"
  camera={{ position: [0, 5.2, 0.01], fov: 42, near: 0.1, far: 80 }}
  onCreated={({ camera, gl }) => {
  camera.lookAt(0, 0, 0);
@@ -3026,6 +3027,11 @@ function SimulationPath3D({ path }: { path: SimulationPose["path"] }) {
 
  return new THREE.Line(geometry, material);
  }, [path]);
+
+ useEffect(() => () => {
+ line.geometry.dispose();
+ line.material.dispose();
+ }, [line]);
 
  return <primitive object={line} />;
 }

@@ -1,3 +1,5 @@
+import { headerCommands } from "./quickCardScreens";
+import { baselineY, clear, drawXbm, setInverse, setWhite, textAt } from "./helpers";
 import { resolveRemediatedScreen } from "./remediatedScreens";
 import {
   buildScreen010001StartupCommands,
@@ -192,6 +194,11 @@ const item = (label: string, iconRef = "Icon_Tool_bits"): MenuScreenItem => ({ l
 const backItem = (): MenuScreenItem => item("Volver", "Icon_Volver_bits");
 
 const IDENTIFIED_MENUS: Record<number, IdentifiedMenuDefinition> = {
+  [ScreenCodes.SCREEN_CODE_LINE_CAL_MENU]: {
+    variant: "Calibrar línea",
+    description: "Menú F4 de calibración de blanco y pista.",
+    items: [item("Calibrar blanco", "Icon_Tool_bits"), item("Calibrar sobre pista", "Icon_Tool_bits"), backItem()],
+  },
   [ScreenCodes.SCREEN_CODE_SENSORS_IR_MENU]: {
     variant: "IR test menu",
     description: "Submenu fisico de infrarrojos.",
@@ -346,6 +353,20 @@ export function resolveOledScreen(input: ScreenRenderInput): ResolvedOledScreen 
       : readNumber(data.elapsedTicks) ?? readNumber(data.progressTicks) ?? 1,
     totalTicks: totalMs ?? readNumber(data.totalTicks) ?? 8,
   };
+
+  if (input.screenCode === ScreenCodes.SCREEN_CODE_SETTINGS_SYSTEM_BOOTLOADER_CONFIRM) {
+    const target = readNumber(data.confirmTarget);
+    const title = target === 1 ? "BootV2" : target === 2 ? "BootST" : "Confirmar";
+    const yes = readBoolean(data.confirmYes);
+    return resolved(input, title, "confirmation", "buildBootConfirmation", "Confirmación de reinicio de F4.", [
+      clear(), ...headerCommands(null, title, 0, 0),
+      ...textAt(8, 20, "Si", "Font7x10"), ...textAt(8, 35, "No", "Font7x10"),
+      ...(yes === undefined ? [] : [setInverse(),
+        { type: "fillRect" as const, x: 0, y: yes ? 18 : 33, w: 128, h: 15 }, setWhite()]),
+      ...drawXbm(44, 48, 13, 13, "Icon_Encoder_bits"),
+      ...textAt(60, 49, "OK", "Font7x10"),
+    ]);
+  }
 
   const identified = resolveIdentifiedScreen(input, data, progress);
   if (identified) {
@@ -514,6 +535,32 @@ export function resolveOledScreen(input: ScreenRenderInput): ResolvedOledScreen 
       return resolved(input, "Permission PIN blocked", "warning screen", "buildScreen080108PermissionPinBlockedCommands", "PIN bloqueado por demasiados fallos.", buildScreen080108PermissionPinBlockedCommands());
     case SCREEN_CODE_WARNING_PERMISSION_DENIED:
       return resolved(input, "Permission denied notification", "notification", "buildScreen080109PermissionDeniedNotificationCommands", "Aviso de accion restringida por falta de permiso.", buildScreen080109PermissionDeniedNotificationCommands(progress));
+    case ScreenCodes.SCREEN_CODE_LINE_CAL_WHITE:
+    case ScreenCodes.SCREEN_CODE_LINE_CAL_TRACK: {
+      const title = input.screenCode === ScreenCodes.SCREEN_CODE_LINE_CAL_TRACK ? "Calibrar pista" : "Calibrar blanco";
+      const state = readNumber(data.calibrationState);
+      const percent = readNumber(data.calibrationProgress) ?? 0;
+      const phase = Math.min(4, (readNumber(data.calibrationPhase) ?? 0) + 1);
+      const prompt = input.screenCode === ScreenCodes.SCREEN_CODE_LINE_CAL_TRACK ? "Blanco Negro Blanco" : "Tres sobre blanco";
+      const content: OledCommand[] = [];
+      if (state === 1) {
+        content.push(...lineText(prompt, 27), ...lineText("Vertical / quieto", 42),
+          ...lineText("OK: medir", 53), ...lineText("Largo: salir", 64));
+      } else if (state !== undefined && state !== null && state >= 2 && state <= 4) {
+        content.push(...lineText(state === 2 ? "Esperando quietud" : "Fase " + phase + "/4  " + percent + "%", 31),
+          { type: "drawProgressBar", x: 6, y: 39, barWidth: 116, barHeight: 10, progress: percent },
+          ...lineText("Largo: cancelar", 61));
+      } else {
+        content.push(...lineText(state === 5 ? "Calibracion lista" : readString(data.lineMessage) ?? "--", 32),
+          ...lineText("OK: volver", 58));
+      }
+      return resolved(input, title, "calibration", "lineCalibration", "Estado de calibración de la F4.",
+        [clear(), ...lineText(title, 11), ...content]);
+    }
+    case ScreenCodes.SCREEN_CODE_LINE_NOTICE:
+      return resolved(input, "Aviso de línea", "notification", "lineNotice",
+        "Aviso del módulo de seguimiento de línea.", [clear(), ...lineText("Aviso de linea", 23),
+          ...lineText(readString(data.lineMessage) ?? "--", 39), ...lineText("OK: volver", 58)]);
     default:
       return null;
   }
@@ -556,6 +603,7 @@ function resolveIdentifiedScreen(
         items: menu.items,
         selectedIndex: menuArgs.selectedIndex,
         firstVisibleIndex: menuArgs.firstVisibleIndex,
+        visibleCount: menuArgs.visibleCount,
       }),
     );
   }
@@ -597,6 +645,9 @@ function readDashboardArgs(data: Record<string, unknown>) {
     ssid: readString(data.ssid),
     ipAddress: readString(data.ipAddress),
     backend: readDashboardBackend(data.backend),
+    dashboardStatus: readBoolean(data.dashboardStatus),
+    balanceArmed: readBoolean(data.balanceArmed),
+    balanceFault: readBoolean(data.balanceFault),
     usbActive: readBoolean(data.usbActive),
     rfActive: readBoolean(data.rfActive),
     carMode: readCarMode(data.carMode),
@@ -615,6 +666,7 @@ function readMenuArgs(data: Record<string, unknown>) {
   return {
     selectedIndex: readNumber(data.selectedIndex) ?? readNumber(data.cursor),
     firstVisibleIndex: readNumber(data.firstVisibleIndex),
+    visibleCount: readNumber(data.visibleCount),
     sensoresVisible: readBoolean(data.sensoresVisible) ?? readBoolean(data.sensorsVisible),
   };
 }
@@ -786,4 +838,9 @@ function readNetworkObjectSsids(value: unknown): string[] | undefined {
     .filter((ssid): ssid is string => Boolean(ssid));
 
   return ssids.length > 0 ? ssids : undefined;
+}
+
+function lineText(text: string, baseline: number): OledCommand[] {
+  const value = text.slice(0, 18);
+  return textAt(Math.floor((128 - value.length * 7) / 2), baselineY(baseline, "Font7x10"), value, "Font7x10");
 }

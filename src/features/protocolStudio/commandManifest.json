@@ -733,7 +733,7 @@
       "timeoutMs": 100,
       "privilege": "INTERNAL",
       "implemented": true,
-      "sensitive": false,
+      "sensitive": true,
       "evidence": "ESP:src/f4_command_registry.c:49",
       "fields": [],
       "schema": "Request vacío. Response: status:u8,ap_active:u8,wifi_active:u8,mode:u8,wifi_status:u8,ipv4[4],ssid_len:u8,ssid:utf8,sta_ip[4],ap_ip[4],ap_ssid_len:u8,ap_ssid,ap_pass_preview_len:u8,ap_pass_preview (hasta 16 bytes),clients:u8. La vista previa de contraseña viaja en UNER físico, no en JSON Web; tratar como sensible.",
@@ -1330,10 +1330,10 @@
       "timeoutMs": 50,
       "privilege": "STM_SESSION",
       "implemented": true,
-      "sensitive": false,
+      "sensitive": true,
       "evidence": "ESP:src/f4_command_registry.c:70",
       "fields": [],
-      "schema": "Request vacío; response screen:u32 LE,source:u8 y extensión de menú/notificación/dashboard.",
+      "schema": "Snapshot OLED. Base de 5 bytes. Tarjeta 0x010106 agrega card en offset 5. Menú agrega selectedIndex, itemCount, firstVisibleIndex y visibleCount. Ver AMI-20261126-01.",
       "coverage": "form",
       "group": "F4",
       "availability": "implemented",
@@ -2146,7 +2146,7 @@
       ],
       "response": [
         56,
-        56
+        69
       ],
       "completion": "SAME_COMMAND",
       "timeoutMs": 50,
@@ -2155,7 +2155,7 @@
       "sensitive": false,
       "evidence": "ESP:src/f4_command_registry.c:94",
       "fields": [],
-      "schema": "Snapshot IR 56 bytes; mismo codec de producción f4Payloads.decodeIrSnapshot: status,flags,seq:u16,period_ms:u16,tick_ms:u32,raw[8]:u16,normalized[8]:u16,pattern,alignment,confidence,ambiguous,width_mm:u16,error_mm:f32,error_norm:f32. Todos multibyte LE.",
+      "schema": "Muestra IR de 56 o 69 bytes. La extensión agrega pose válida, x/z en metros y rumbo en radianes. Ver AMI-20261126-01.",
       "coverage": "form",
       "group": "F4",
       "availability": "implemented",
@@ -2629,7 +2629,7 @@
       "privilege": "STM_SESSION",
       "implemented": false,
       "sensitive": false,
-      "evidence": "ESP:src/f4_command_registry.c:106",
+      "evidence": "ESP:src/f4_command_registry.c:105",
       "fields": [],
       "schema": "Request vacío.",
       "coverage": "form",
@@ -2654,7 +2654,7 @@
       "privilege": "STM_SESSION",
       "implemented": true,
       "sensitive": false,
-      "evidence": "ESP:src/f4_command_registry.c:105",
+      "evidence": "ESP:src/f4_command_registry.c:106",
       "fields": [
         {
           "id": "profile",
@@ -2694,7 +2694,7 @@
       "timeoutMs": 200,
       "privilege": "STM_SESSION",
       "implemented": true,
-      "sensitive": false,
+      "sensitive": true,
       "evidence": "ESP:src/f4_command_registry.c:107",
       "fields": [],
       "schema": "vacío; response [status,apply_state,protected,password_set,ssid_len,ssid,ipv4[4]].",
@@ -3075,7 +3075,7 @@
       "timeoutMs": 0,
       "privilege": "INTERNAL",
       "implemented": true,
-      "sensitive": false,
+      "sensitive": true,
       "evidence": "ESP:src/f4_command_registry.c:117",
       "fields": [
         {
@@ -3107,7 +3107,7 @@
       "timeoutMs": 0,
       "privilege": "INTERNAL",
       "implemented": true,
-      "sensitive": false,
+      "sensitive": true,
       "evidence": "ESP:src/f4_command_registry.c:118",
       "fields": [
         {
@@ -3175,7 +3175,7 @@
       "timeoutMs": 0,
       "privilege": "INTERNAL",
       "implemented": true,
-      "sensitive": false,
+      "sensitive": true,
       "evidence": "ESP:src/f4_command_registry.c:119",
       "fields": [
         {
@@ -3243,7 +3243,7 @@
       "timeoutMs": 0,
       "privilege": "INTERNAL",
       "implemented": true,
-      "sensitive": false,
+      "sensitive": true,
       "evidence": "ESP:src/f4_command_registry.c:120",
       "fields": [
         {
@@ -3724,7 +3724,7 @@
       ],
       "response": [
         56,
-        56
+        69
       ],
       "completion": "EVENT",
       "timeoutMs": 0,
@@ -3740,7 +3740,7 @@
           "placeholder": ""
         }
       ],
-      "schema": "Snapshot IR 56 bytes; mismo codec de producción f4Payloads.decodeIrSnapshot: status,flags,seq:u16,period_ms:u16,tick_ms:u32,raw[8]:u16,normalized[8]:u16,pattern,alignment,confidence,ambiguous,width_mm:u16,error_mm:f32,error_norm:f32. Todos multibyte LE.",
+      "schema": "Evento IR de 56 o 69 bytes. Extensión con pose inercial relativa. Ver AMI-20261126-01.",
       "coverage": "raw",
       "group": "Eventos",
       "availability": "implemented",
@@ -3762,7 +3762,7 @@
       "timeoutMs": 0,
       "privilege": "INTERNAL",
       "implemented": true,
-      "sensitive": false,
+      "sensitive": true,
       "evidence": "ESP:src/f4_command_registry.c:135",
       "fields": [
         {
@@ -3918,7 +3918,7 @@
       ],
       "response": [
         5,
-        9
+        10
       ],
       "completion": "EVENT",
       "timeoutMs": 0,
@@ -3962,7 +3962,7 @@
       ],
       "response": [
         7,
-        7
+        9
       ],
       "completion": "EVENT",
       "timeoutMs": 0,
@@ -4447,5 +4447,5 @@
       "registryImplemented": true
     }
   ],
-  "catalogUpdatedBy": "AMI-20261124-07"
+  "catalogUpdatedBy": "AMI-20261126-01"
 }

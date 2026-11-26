@@ -220,6 +220,7 @@ const MpuIrScene3D = forwardRef<MpuIrScene3DHandle, MpuIrScene3DProps>(
     return (
       <div className="sensor-scene-shell">
         <WebGLCanvas
+          frameloop="demand"
           camera={{ position: [2.7, 2.0, 3.05], fov: 40, near: 0.1, far: 80 }}
           onCreated={({ gl }) => {
             gl.outputColorSpace = THREE.SRGBColorSpace;

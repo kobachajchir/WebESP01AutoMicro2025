@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import * as THREE from "three";
 import {
+  IR_OBJECT_CONE_HALF_ANGLE_DEG,
   IR_OBJECT_SENSOR_LAYOUT,
   isPointInsideIrCone,
   simulateIrObjectReadings,
@@ -165,17 +166,19 @@ test("rotar auto y objetivo juntos conserva las cinco lecturas", () => {
   assert.deepEqual(after, before);
 });
 
-test("la apertura vertical del cono también es de 15 grados", () => {
+test("la semiapertura vertical se mide sobre el eje inclinado", () => {
   const center = IR_OBJECT_SENSOR_LAYOUT.find(
     (sensor) => sensor.key === "objectCenter",
   );
   assert.ok(center);
-  const forwardCm = 5;
-  const verticalEdgeCm = Math.tan((15 * Math.PI) / 180) * forwardCm;
+  const axisAngle = center.bearingDeg * Math.PI / 180;
+  const lateralCm = 5 * Math.sin(axisAngle);
+  const forwardCm = 5 * Math.cos(axisAngle);
+  const verticalEdgeCm = 5 * Math.tan(IR_OBJECT_CONE_HALF_ANGLE_DEG * Math.PI / 180);
 
   assert.equal(
     isPointInsideIrCone(
-      { lateralCm: 0, verticalCm: verticalEdgeCm, forwardCm },
+      { lateralCm, verticalCm: verticalEdgeCm, forwardCm },
       center,
       15,
     ),
@@ -183,7 +186,7 @@ test("la apertura vertical del cono también es de 15 grados", () => {
   );
   assert.equal(
     isPointInsideIrCone(
-      { lateralCm: 0, verticalCm: verticalEdgeCm + 0.05, forwardCm },
+      { lateralCm, verticalCm: verticalEdgeCm + 0.05, forwardCm },
       center,
       15,
     ),

@@ -28,6 +28,9 @@ export interface DashboardScreenArgs {
   usbActive?: boolean;
   rfActive?: boolean;
   carMode: CarModeLabel;
+  dashboardStatus?: boolean;
+  balanceArmed?: boolean;
+  balanceFault?: boolean;
 }
 
 export interface ModeChangeScreenArgs {
@@ -59,17 +62,13 @@ export function buildScreen010101DashboardCommands(args: DashboardScreenArgs): O
     commands.push(
       ...drawXbm(1, 2, 15, 16, "Icon_APWifi_bits"),
       ...textMaxAt(21, 0, args.ssid ?? "AP", 8, "Font7x10"),
-      ...textMaxAt(18, 10, args.ipAddress ?? "Sin IP", 15, "Font7x10"),
+      ...textMaxAt(21, 10, args.ipAddress ?? "Sin IP", 15, "Font7x10"),
     );
   } else if (!espPresent) {
     commands.push(
       ...textAt(2, 0, "No ESP", "Font7x10"),
       ...textAt(2, 10, "Sin WiFi", "Font7x10"),
     );
-  }
-
-  if (espPresent) {
-    commands.push(...textMaxAt(68, 0, args.backend ?? "No ESP", 3, "Font7x10"));
   }
 
   if (args.usbActive) {
@@ -82,7 +81,9 @@ export function buildScreen010101DashboardCommands(args: DashboardScreenArgs): O
 
   commands.push(
     { type: "drawHorizontalLine", x: 1, y: 20, length: 125 },
-    ...textAt(2, 24, "Inicio", "Font11x18"),
+    ...(args.dashboardStatus
+      ? textAt(2, 28, args.balanceFault ? "Falla" : args.balanceArmed ? "Balance ON" : "Balance OFF", "Font7x10")
+      : textAt(2, 24, args.backend ?? "No ESP", "Font11x18")),
     ...textAt(80, 28, args.carMode, "Font7x10"),
     // AMI-20261124-06: Menu (boton de usuario), Rapidas (largo del encoder) y giro = modo.
     ...drawXbm(2, 47, 15, 16, "Icon_UserBtn_bits"),

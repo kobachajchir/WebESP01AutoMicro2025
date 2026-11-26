@@ -27,6 +27,7 @@ export interface MenuScreenArgs {
   items: MenuScreenItem[];
   selectedIndex?: number;
   firstVisibleIndex?: number;
+  visibleCount?: number;
   /** Nombre del SubMenu F4 para la cabecera (AMI-20261124-02). */
   title?: string;
 }
@@ -45,9 +46,6 @@ const MENU_TITLES: Record<number, string> = {
   [SCREEN_CODE_SENSORS_MENU]: "Testeo",
   [SCREEN_CODE_SETTINGS_MENU]: "Configuracion",
 };
-const MENU_CURSOR_X = 117;
-const MENU_CURSOR_WIDTH = 8;
-const MENU_CURSOR_HEIGHT = 16;
 const MENU_CURSOR_BITMAP = "image_cursor_black_bits";
 
 function visibleItems(items: MenuScreenItem[]): Array<MenuScreenItem & { sourceIndex: number }> {
@@ -93,18 +91,19 @@ export function buildMenuItemCommands(item: MenuScreenItem, y: number, selected:
 export function buildMenuScreenCommands(args: MenuScreenArgs): OledCommand[] {
   const menuItems = visibleItems(args.items);
   const selectedVisibleIndex = args.selectedIndex ?? -1;
+  const rowCount = Math.max(1, Math.min(MENU_VISIBLE_ITEMS, args.visibleCount ?? MENU_VISIBLE_ITEMS));
   const { firstVisibleIndex } = resolveVisibleMenuWindow(
     args.selectedIndex,
     menuItems.length,
     args.firstVisibleIndex,
-    MENU_VISIBLE_ITEMS,
+    rowCount,
   );
   const commands: OledCommand[] = [clear()];
   const title = args.title ?? MENU_TITLES[args.screenCode] ?? "Menu";
   const position = selectedVisibleIndex >= 0 && selectedVisibleIndex < menuItems.length ? selectedVisibleIndex + 1 : 0;
   commands.push(...headerCommands(null, title, position, menuItems.length));
 
-  for (let slot = 0; slot < MENU_VISIBLE_ITEMS; slot++) {
+  for (let slot = 0; slot < rowCount; slot++) {
     const item = menuItems[firstVisibleIndex + slot];
     if (!item) break;
 
