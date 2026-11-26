@@ -121,7 +121,7 @@ export default function ScreenDashboardPanel({
  : "hidden"
  }
  >
- <ScreenStreamWorkspace />
+ <ScreenStreamWorkspace mirrorActive={screenVisible} />
  </section>
  </section>
  );

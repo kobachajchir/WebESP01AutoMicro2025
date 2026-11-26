@@ -38,7 +38,7 @@ export default function ScreenStreamModal({
  </p>
  <p className="mt-2 text-xs text-[var(--ui-muted)]">
  Teclado: ↑ giro izquierda · ↓ giro derecha · U usuario · M menú · R refrescar.
- Al mantener U o M durante 1,5 s, el botón se vuelve naranja hasta soltar.
+ Al mantener U o M durante 300 ms, el botón se vuelve naranja hasta soltar.
  Cada tecla genera una sola acción al soltarla.
  </p>
  </div>

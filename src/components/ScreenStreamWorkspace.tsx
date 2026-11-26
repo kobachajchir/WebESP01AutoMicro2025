@@ -1,21 +1,13 @@
 // src/components/ScreenStreamWorkspace.tsx
-import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useSavedOledScreens } from "../contexts/SavedOledScreensContext";
 import { useScreen } from "../contexts/ScreenContext";
 import { useWebSocket } from "../hooks/useWebSocket";
 import type { ScreenStreamKeyboardActions } from "../hooks/useScreenStreamKeyboard";
 import { formatScreenCodeHex, SCREEN_GET_CURRENT_COMMAND } from "../types/ScreenTypes";
 import { ESP_COMMANDS } from "../protocol/wsApi";
-import { useIrEmitters } from "../contexts/IrEmittersContext";
-import { resolveOledScreen } from "../screens";
-import { holdRingCommands } from "../screens/quickCardScreens";
-import { lineReason } from "../features/lineFollow/useLineDevice";
-import {
- SCREEN_CODE_LINE_CAL_TRACK,
- SCREEN_CODE_LINE_CAL_WHITE,
- SCREEN_CODE_LINE_NOTICE,
- SCREEN_CODE_SETTINGS_ABOUT_REPO,
-} from "../screens/screenCodes";
+import OledMirrorCanvas from "../features/oledMirror/OledMirrorCanvas";
+import { readOledFrame, type OledFrame, type OledMirrorReading } from "../features/oledMirror/oledMirror";
 import OledCommandPreview from "./OledCommandPreview";
 import PinScreenModal from "./PinScreenModal";
 import useUser from "../contexts/UserContext";
@@ -41,9 +33,8 @@ import {
 } from "../screens/screenCodes";
 import { getStmRemoteActionFeedback } from "../utils/stmRemoteActionFeedback";
 
-const LONG_PRESS_THRESHOLD_MS = 1500;
+const LONG_PRESS_THRESHOLD_MS = 300;
 const POST_COMMAND_SCREEN_REFRESH_DELAY_MS = 120;
-const MENU_VISIBLE_ITEMS = 3;
 
 const UNER_SCREEN_PAGE_DIR_UP = 0x00;
 const UNER_SCREEN_PAGE_DIR_DOWN = 0x01;
@@ -116,14 +107,15 @@ function createCommandRequestId(): string {
 
 export default function ScreenStreamWorkspace({
  isModal = false,
+ mirrorActive = true,
  keyboardActionsRef,
 }: {
  isModal?: boolean;
+ mirrorActive?: boolean;
  keyboardActionsRef?: React.RefObject<ScreenStreamKeyboardActions | null>;
 }) {
  const { validatePin, remotePinAuthenticated } = useUser();
- const { state: irEmitters } = useIrEmitters();
- const { connected, request } = useWebSocket();
+ const { connected, hello, request } = useWebSocket();
  const { currentScreen, requestCurrentScreen } = useScreen();
  const { rawMode, requestCarMode } = useCarMode();
  const { savedScreens } = useSavedOledScreens();
@@ -179,11 +171,6 @@ export default function ScreenStreamWorkspace({
  user: false,
  });
 
- /* AMI-20261124-05: avance 0..16 del indicador mientras se mantiene el boton
-  * del encoder en el visor (mismo dibujo que la OLED; el umbral es el largo
-  * remoto LONG_PRESS_THRESHOLD_MS de este visor). */
- const [encoderHoldProgress, setEncoderHoldProgress] = useState<number | null>(null);
-
  const auxPressStartRef = useRef<Record<AuxButtonKind, number | null>>({
  encoder: null,
  user: null,
@@ -201,86 +188,42 @@ export default function ScreenStreamWorkspace({
  const previewMeasureRef = useRef<HTMLDivElement | null>(null);
  const [previewHeight, setPreviewHeight] = useState<number>(256);
 
- const lineScreenCode = currentScreen?.screenCode;
- const [lineView, setLineView] = useState<{
- code: number;
- data: Record<string, unknown>;
- } | null>(null);
+ const mirrorAvailable = mirrorActive && connected && remotePinAuthenticated && hello?.features?.oledMirror === true;
+ const [mirror, setMirror] = useState<OledMirrorReading>({ state: "waiting" });
+ const frame = mirrorAvailable && mirror.state === "ready" &&
+   (!currentScreen || currentScreen.screenCode === mirror.frame.screenCode) ? mirror.frame : null;
+
  useEffect(() => {
- if (!connected || !remotePinAuthenticated ||
- (lineScreenCode !== SCREEN_CODE_LINE_CAL_WHITE &&
-  lineScreenCode !== SCREEN_CODE_LINE_CAL_TRACK &&
-  lineScreenCode !== SCREEN_CODE_LINE_NOTICE)) {
- setLineView(null);
- return;
- }
+ if (!mirrorAvailable) return;
  let active = true;
+ let previous: OledFrame | undefined;
  let timer: number | undefined;
  const refresh = async () => {
+ let delay = 450;
  try {
- const result = await request<Record<string, unknown>>(ESP_COMMANDS.GET_LINE_STATE, {});
+ const result = await readOledFrame((part, generation) => {
+ if (!active) throw new Error("Visor cerrado");
+ return request(ESP_COMMANDS.READ_OLED_FRAME, { part, generation }, { timeoutMs: 1250 });
+ }, previous);
  if (!active) return;
- const reason = readFiniteNumber(result.followReason) || readFiniteNumber(result.calibrationReason);
- setLineView({
- code: lineScreenCode,
- data: {
- calibrationProgress: result.progress,
- calibrationState: result.calibrationState,
- calibrationPhase: result.phase,
- lineMessage: reason ? lineReason(reason) : undefined,
- },
- });
+ previous = result.state === "ready" ? result.frame : undefined;
+ setMirror(result);
  } catch {
- if (active) setLineView(null);
- } finally {
- if (active) timer = window.setTimeout(refresh, 650);
+ if (!active) return;
+ previous = undefined;
+ setMirror({ state: "waiting" });
+ delay = 1500;
  }
+ timer = window.setTimeout(refresh, delay);
  };
+ setMirror({ state: "waiting" });
  void refresh();
  return () => {
  active = false;
  window.clearTimeout(timer);
  };
- }, [connected, remotePinAuthenticated, lineScreenCode, request]);
+ }, [mirrorAvailable, request]);
 
- const resolvedScreen = useMemo(
- () =>
- currentScreen
- ? resolveOledScreen({
- screenCode: currentScreen.screenCode,
- source: currentScreen.source,
- sourceName: currentScreen.sourceName,
- title: currentScreen.title,
- rawData: { ...currentScreen.rawData,
- ...(lineView && lineView.code === currentScreen.screenCode ? lineView.data : {}),
- irEmitters },
- })
- : null,
- [currentScreen, irEmitters, lineView],
- );
- useEffect(() => {
- if (!pressedAuxButtons.encoder) {
- setEncoderHoldProgress(null);
- return;
- }
- const tick = () => {
- const startedAt = auxPressStartRef.current.encoder;
- if (startedAt === null) return;
- const held = Date.now() - startedAt;
- setEncoderHoldProgress(held < 100 ? null : Math.min(16, Math.floor((held * 16) / LONG_PRESS_THRESHOLD_MS)));
- };
- tick();
- const timer = window.setInterval(tick, 50);
- return () => window.clearInterval(timer);
- }, [pressedAuxButtons.encoder]);
-
- const isRepositoryQr = currentScreen?.screenCode === SCREEN_CODE_SETTINGS_ABOUT_REPO;
- const previewCommands = useMemo(
- () => resolvedScreen
- ? (encoderHoldProgress === null || isRepositoryQr ? resolvedScreen.commands : [...resolvedScreen.commands, ...holdRingCommands(encoderHoldProgress)])
- : null,
- [resolvedScreen, encoderHoldProgress, isRepositoryQr],
- );
  const notificationRemainingMs = readFiniteNumber(currentScreen?.rawData?.remainingMs);
  const notificationTotalMs = readFiniteNumber(currentScreen?.rawData?.totalMs);
  const notificationActive = currentScreen?.rawData?.notificationActive === true
@@ -289,10 +232,7 @@ export default function ScreenStreamWorkspace({
  const isKnownSelectableScreen = isMenuControlScreenCode(
  currentScreen?.screenCode,
  );
- const itemsCount = Math.max(
- 0,
- currentScreen?.itemsCount ?? (isKnownSelectableScreen ? MENU_VISIBLE_ITEMS : 0),
- );
+ const itemsCount = currentScreen?.itemsCount ?? 0;
  const screenHasMenuItems = Boolean(
  currentScreen &&
  (currentScreen.hasMenuItems || itemsCount > 0 || isKnownSelectableScreen),
@@ -338,7 +278,7 @@ export default function ScreenStreamWorkspace({
  return () => {
  observer.disconnect();
  };
- }, [resolvedScreen, isModal]);
+ }, [isModal]);
 
  useEffect(() => {
  const auxLongPressTimers = auxLongPressTimeoutRef.current;
@@ -774,9 +714,7 @@ export default function ScreenStreamWorkspace({
  ? (currentScreen.sourceName ?? `source ${currentScreen.source ?? "?"}`)
  : "Sin source";
 
- const renderLabel = resolvedScreen
- ? `${resolvedScreen.category} / ${resolvedScreen.builder}`
- : "Sin builder resuelto";
+ const renderLabel = frame ? "Framebuffer F4 · SSD1306" : "Sin captura";
 
  const actionButtonStyle = (hovered: boolean): React.CSSProperties =>
  hovered
@@ -911,13 +849,7 @@ export default function ScreenStreamWorkspace({
  tone="cyan"
  />
 
- {resolvedScreen ? (
- <PillWithTooltip
- label={resolvedScreen.variant === "identity-only" ? "Identidad" : "Render OK"}
- tooltip={resolvedScreen.variant === "identity-only" ? "El equipo informa qué pantalla está activa, pero faltan datos para reproducir su contenido completo." : "La pantalla pudo representarse con los datos disponibles."}
- tone="emerald"
- />
- ) : null}
+ {frame ? <PillWithTooltip label="Framebuffer F4" tooltip="Captura completa de los píxeles de F4." tone="emerald" /> : null}
 
  {notificationActive ? (
  <PillWithTooltip
@@ -939,8 +871,7 @@ export default function ScreenStreamWorkspace({
  <div className="flex flex-col">
  <p className="text-xl font-black text-[var(--ui-text)]">{screenLabel}</p>
  <p className="mt-1 text-sm text-[var(--ui-muted)]">
- {resolvedScreen?.description ??
- "Esperando screen.current o screen.changed para resolver el builder OLED."}
+
  </p>
  </div>
 
@@ -956,11 +887,7 @@ export default function ScreenStreamWorkspace({
  screenHasMenuItems && (
  <div className="app-panel-strong flex flex-row p-4">
  <p className="text-xs text-[var(--ui-muted)]">
- Podés enviar eventos del menú visible. Esta pantalla tiene{" "}
- <span className="font-bold text-[var(--ui-text)]">{itemsCount}</span>{" "}
- items distribuidos en{" "}
- <span className="font-bold text-[var(--ui-text)]">{totalPages}</span>{" "}
- páginas.
+ Podés navegar el menú con el encoder. Cada botón de fila requiere una ventana confirmada por F4.
  </p>
  </div>
  )
@@ -997,13 +924,12 @@ export default function ScreenStreamWorkspace({
 
  {hoverInfo && (
  <div className="absolute left-1/2 top-full z-20 mt-2 -translate-x-1/2 whitespace-nowrap rounded-md border border-cyan-300/20 bg-[var(--ui-bg-0)] px-3 py-2 text-[11px] normal-case text-[var(--ui-muted)] shadow-lg">
- Renderizado desde <code>src/screens</code> usando{" "}
- <code>screenCode</code> como identidad.
+ Copia del framebuffer de 128 × 64 que genera el firmware F4.
  </div>
  )}
  </div>
 
- <span>OLED render</span>
+ <span>OLED en vivo</span>
  <span>
  {currentPage}/{totalPages}
  </span>
@@ -1020,11 +946,15 @@ export default function ScreenStreamWorkspace({
  ref={previewMeasureRef}
  className={`${isModal ? "w-full max-w-[980px]" : "w-fit"}`}
  >
- {resolvedScreen && previewCommands ? (
- <OledCommandPreview commands={previewCommands} />
+ {frame ? (
+ <OledMirrorCanvas pixels={frame.pixels} />
  ) : (
  <div className="flex aspect-[2/1] w-full items-center justify-center rounded-md border border-cyan-300/30 bg-[var(--ui-bg-0)] px-4 text-center text-xs text-[var(--ui-muted)]">
- Sin comandos para renderizar.
+ {!connected ? "Sin conexión con el equipo." :
+   !remotePinAuthenticated ? "Se requiere una sesión F4 para ver la pantalla." :
+   !mirrorAvailable ? "El puente instalado no ofrece captura OLED." :
+   mirror.state === "private" ? "Pantalla privada. Se muestra solo en el equipo." :
+   "Esperando una captura completa de F4."}
  </div>
  )}
  </div>
@@ -1486,7 +1416,7 @@ export default function ScreenStreamWorkspace({
 
  <ScreenFact
  label="Variante"
- value={resolvedScreen?.variant ?? "sin resolver"}
+ value={frame ? "framebuffer" : mirror.state}
  wide
  styles="app-dialog flex flex-row items-start gap-2 py-2 px-4 !w-fit rounded-md bg-[var(--ui-bg-1)]/50 border border-[var(--ui-ring)]"
  />

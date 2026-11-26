@@ -723,13 +723,13 @@ function readConnection(value: unknown): DashboardConnectionState {
 }
 
 function readCarMode(value: unknown): CarModeLabel {
-  return value === "FOLLOW" || value === "TEST"
+  return value === "FOLLOW" || value === "TEST" || value === "GOTO"
     ? value
     : "IDLE";
 }
 
 function readMode(value: unknown): ModeChangeScreenArgs["mode"] {
-  return value === "FOLLOW" || value === "TEST" ? value : "IDLE";
+  return value === "FOLLOW" || value === "TEST" || value === "GOTO" ? value : "IDLE";
 }
 
 function readMotorSelection(value: unknown): MotorSelection {

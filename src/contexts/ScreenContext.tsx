@@ -21,17 +21,10 @@ import {
   type ScreenUpdateKind,
 } from "../types/ScreenTypes";
 import {
-  SCREEN_CODE_CONNECTIVITY_ESP_MENU,
   SCREEN_CODE_CONNECTIVITY_WIFI_CREDENTIALS_FAILED,
   SCREEN_CODE_CONNECTIVITY_WIFI_CREDENTIALS_SUCCEEDED,
   SCREEN_CODE_CONNECTIVITY_WIFI_CREDENTIALS_WEB,
-  SCREEN_CODE_CONNECTIVITY_WIFI_MENU,
-  SCREEN_CODE_CONNECTIVITY_WIFI_RESULTS,
-  SCREEN_CODE_CORE_MAIN_MENU,
   SCREEN_CODE_CORE_DASHBOARD,
-  SCREEN_CODE_SENSORS_DISPLAY_MENU,
-  SCREEN_CODE_SENSORS_MENU,
-  SCREEN_CODE_SETTINGS_MENU,
   getScreenDefinition,
   getValidationPinDigitsCount,
   isPermissionValidationScreenCode,
@@ -309,22 +302,8 @@ function enrichCurrentScreen(
 ): ScreenViewModel {
   const meta = extractScreenMeta(rawData);
 
-  const knownMenuItemsCount = getKnownMenuItemsCount(
-    baseScreen.screenCode,
-    rawData,
-    globalMeta.sensoresVisible,
-  );
-  const reportedItemsCount =
-    meta.itemsCount !== undefined ? clampByte(meta.itemsCount) : undefined;
-  const itemsCount = clampByte(
-    reportedItemsCount ??
-      knownMenuItemsCount ??
-      (meta.hasMenuItems ? MENU_ITEMS_PER_PAGE : 0),
-  );
-  const hasMenuItems =
-    knownMenuItemsCount !== undefined ||
-    itemsCount > 0 ||
-    meta.hasMenuItems === true;
+  const itemsCount = meta.itemsCount === undefined ? 0 : clampByte(meta.itemsCount);
+  const hasMenuItems = itemsCount > 0 || meta.hasMenuItems === true || baseScreen.source === 1;
   const selectedIndex =
     meta.selectedIndex !== undefined ? clampByte(meta.selectedIndex) : null;
 
@@ -615,7 +594,8 @@ function readCarModeLabelFromScreenData(data: unknown): CarModeLabel | null {
     if (
       normalized === "IDLE" ||
       normalized === "FOLLOW" ||
-      normalized === "TEST"
+      normalized === "TEST" ||
+      normalized === "GOTO"
     ) {
       return normalized;
     }
@@ -637,6 +617,7 @@ function carModeLabelFromByte(value: number): CarModeLabel {
   if (normalized === 0x00) return "IDLE";
   if (normalized === 0x01) return "FOLLOW";
   if (normalized === 0x02) return "TEST";
+  if (normalized === 0x03) return "GOTO";
   return "UNKNOWN";
 }
 
@@ -717,7 +698,7 @@ function extractScreenMeta(data: unknown): {
    * 2) MenuSelectionReport:
    *    [screen_code_le(4), selected_index, item_count, source]
    * 3) MenuSelectionReport corto:
-   *    [screen_code_le(4), selected_index, source]
+   *    [screen_code_le(4), item_count, source]
    * 4) Legacy:
    *    [screen_code_le(4), source]
    */
@@ -733,71 +714,22 @@ function extractScreenMeta(data: unknown): {
 
     if (payload.length >= 6) {
       return {
-        hasMenuItems: true,
-        selectedIndex: normalizeStmMenuIndex(payload[4]),
+        hasMenuItems: payload[4] > 0,
+        itemsCount: payload[4],
       };
     }
   }
 
-  if (payload.length >= 7) {
+  if (cmd === UNER_V2_CMD.GET_CURRENT_SCREEN && payload[4] === 1 &&
+      (payload.length === 7 || payload.length === 9)) {
     return {
-      hasMenuItems: payload[5] > 0,
-      selectedIndex: normalizeStmMenuIndex(payload[4], payload[5]),
-      itemsCount: payload[5],
-    };
-  }
-
-  if (payload.length >= 6) {
-    return {
-      hasMenuItems: payload[4] > 0,
-      itemsCount: payload[4],
+      hasMenuItems: payload[6] > 0,
+      selectedIndex: normalizeStmMenuIndex(payload[5], payload[6]),
+      itemsCount: payload[6],
     };
   }
 
   return {};
-}
-
-function getKnownMenuItemsCount(
-  screenCode: number,
-  data: unknown,
-  sensoresVisible: boolean,
-): number | undefined {
-  switch (screenCode) {
-    case SCREEN_CODE_CORE_MAIN_MENU:
-      return sensoresVisible ? 6 : 4;
-    case SCREEN_CODE_CONNECTIVITY_WIFI_MENU:
-      return 5;
-    case SCREEN_CODE_CONNECTIVITY_ESP_MENU:
-      return 4;
-    case SCREEN_CODE_SENSORS_MENU:
-      return 5;
-    case SCREEN_CODE_SENSORS_DISPLAY_MENU:
-      return 4;
-    case SCREEN_CODE_SETTINGS_MENU:
-      return 3;
-    case SCREEN_CODE_CONNECTIVITY_WIFI_RESULTS:
-      return getWifiResultSsidCount(data) + 2;
-    default:
-      return undefined;
-  }
-}
-
-function getWifiResultSsidCount(data: unknown): number {
-  if (!isRecord(data)) {
-    return 1;
-  }
-
-  const values =
-    readArray(data.networkSsids) ??
-    readArray(data.ssids) ??
-    readArray(data.networks) ??
-    readArray(data.items);
-
-  return values ? Math.max(1, values.length) : 1;
-}
-
-function readArray(value: unknown): unknown[] | undefined {
-  return Array.isArray(value) ? value : undefined;
 }
 
 function readPayloadBytes(data: unknown): number[] | undefined {

@@ -4196,6 +4196,31 @@
       "registryImplemented": true
     },
     {
+      "id": "0xA0",
+      "name": "READ_OLED_FRAME",
+      "fields": [],
+      "schema": "AMI-20261126-02: captura OLED en cinco partes, con generación y respuesta al mismo CMD; uso tipado autenticado. Sin bytes en pantallas privadas.",
+      "coverage": "raw",
+      "group": "Pantallas",
+      "availability": "implemented",
+      "owner": "F4",
+      "request": [
+        5,
+        5
+      ],
+      "response": [
+        10,
+        234
+      ],
+      "completion": "SAME_COMMAND",
+      "timeoutMs": 350,
+      "privilege": "STM_SESSION",
+      "implemented": true,
+      "registryImplemented": true,
+      "sensitive": true,
+      "evidence": "ESP:src/f4_command_registry.c:145"
+    },
+    {
       "id": "0xA4",
       "name": "LEGACY_WIFI_SCAN_STARTED",
       "owner": "RESERVED",
@@ -4212,7 +4237,7 @@
       "privilege": "INTERNAL",
       "implemented": false,
       "sensitive": false,
-      "evidence": "ESP:src/f4_command_registry.c:145",
+      "evidence": "ESP:src/f4_command_registry.c:146",
       "fields": [],
       "schema": "Request vacío.",
       "coverage": "form",
@@ -4237,7 +4262,7 @@
       "privilege": "INTERNAL",
       "implemented": false,
       "sensitive": false,
-      "evidence": "ESP:src/f4_command_registry.c:146",
+      "evidence": "ESP:src/f4_command_registry.c:147",
       "fields": [],
       "schema": "Request vacío.",
       "coverage": "form",
@@ -4262,7 +4287,7 @@
       "privilege": "INTERNAL",
       "implemented": false,
       "sensitive": false,
-      "evidence": "ESP:src/f4_command_registry.c:147",
+      "evidence": "ESP:src/f4_command_registry.c:148",
       "fields": [],
       "schema": "Request vacío.",
       "coverage": "form",
@@ -4287,7 +4312,7 @@
       "privilege": "INTERNAL",
       "implemented": false,
       "sensitive": false,
-      "evidence": "ESP:src/f4_command_registry.c:148",
+      "evidence": "ESP:src/f4_command_registry.c:149",
       "fields": [],
       "schema": "Request vacío.",
       "coverage": "form",
@@ -4312,7 +4337,7 @@
       "privilege": "INTERNAL",
       "implemented": false,
       "sensitive": false,
-      "evidence": "ESP:src/f4_command_registry.c:149",
+      "evidence": "ESP:src/f4_command_registry.c:150",
       "fields": [],
       "schema": "Request vacío.",
       "coverage": "form",
@@ -4337,7 +4362,7 @@
       "privilege": "INTERNAL",
       "implemented": false,
       "sensitive": false,
-      "evidence": "ESP:src/f4_command_registry.c:150",
+      "evidence": "ESP:src/f4_command_registry.c:151",
       "fields": [],
       "schema": "Request vacío.",
       "coverage": "form",
@@ -4362,7 +4387,7 @@
       "privilege": "INTERNAL",
       "implemented": false,
       "sensitive": false,
-      "evidence": "ESP:src/f4_command_registry.c:151",
+      "evidence": "ESP:src/f4_command_registry.c:152",
       "fields": [],
       "schema": "Request vacío.",
       "coverage": "form",
@@ -4387,7 +4412,7 @@
       "privilege": "INTERNAL",
       "implemented": true,
       "sensitive": false,
-      "evidence": "ESP:src/f4_command_registry.c:153",
+      "evidence": "ESP:src/f4_command_registry.c:154",
       "fields": [
         {
           "id": "original",
@@ -4425,7 +4450,7 @@
       "privilege": "INTERNAL",
       "implemented": true,
       "sensitive": false,
-      "evidence": "ESP:src/f4_command_registry.c:154",
+      "evidence": "ESP:src/f4_command_registry.c:155",
       "fields": [
         {
           "id": "original",
@@ -4447,5 +4472,5 @@
       "registryImplemented": true
     }
   ],
-  "catalogUpdatedBy": "AMI-20261126-01"
+  "catalogUpdatedBy": "AMI-20261126-02"
 }

@@ -48,6 +48,7 @@ export const ESP_COMMANDS = {
   GET_PREFERENCES: "getPreferences",
   SET_PREFERENCES: "setPreferences",
   GET_CURRENT_SCREEN: "getCurrentScreen",
+  READ_OLED_FRAME: "stm.screen.frame.read",
   GET_CAR_MODE: "getCarMode",
   SET_CAR_MODE: "setCarMode",
   OLED_CANVAS_BEGIN: "oledCanvas.begin",

@@ -1,4 +1,4 @@
-export type DocFirmwareTarget = "web" | "f4";
+export type DocFirmwareTarget = "web" | "f4" | "esp";
 
 export type DocTopicSlug =
   | "motors"
@@ -90,6 +90,16 @@ export const DOC_FIRMWARE_PROFILES: Record<
     transport: "UNER v2 → dispatcher → aplicación/driver",
     output: "Estado local, eventos, telemetría y actuación física",
   },
+  esp: {
+    id: "esp",
+    label: "Firmware ESP",
+    eyebrow: "Servidor local y puente serie",
+    title: "Documentación del Firmware ESP",
+    description: "Describe el puente entre el navegador y F4, y los archivos que ESP sirve desde LittleFS.",
+    authority: "FirmESP01MicroArduino2025",
+    transport: "WebSocket ↔ UART UNER v2",
+    output: "Validación, correlación de respuestas y servicio del paquete Web",
+  },
 };
 
 const webVisual = (
@@ -150,7 +160,9 @@ const f4Visual = (
   },
 ];
 
-export const DOC_TOPICS: DocTopic[] = [
+const sourceTopics: Array<Omit<DocTopic, "variants"> & {
+  variants: Record<"web" | "f4", DocTopicVariant>;
+}> = [
   {
     slug: "motors",
     title: "Motores",
@@ -559,12 +571,35 @@ export const DOC_TOPICS: DocTopic[] = [
   },
 ];
 
+const espByTopic: Record<DocTopicSlug, { detail: string; path: string }> = {
+  motors: { detail: "Valida los argumentos y la sesión F4 antes de enviar el comando. Correlaciona el resultado sin decidir el PWM.", path: "src/ws_bridge/dispatch.inc" },
+  oled: { detail: "Pide fragmentos del framebuffer de F4 y traduce exclusivamente la respuesta correlacionada a WebSocket.", path: "src/ws_bridge/reports.inc" },
+  mpu: { detail: "Administra las suscripciones y traduce el snapshot que publica F4.", path: "src/ws_bridge/lifecycle.inc" },
+  ir: { detail: "Decodifica las muestras IR de F4 y su extensión de pose para los clientes Web.", path: "src/f4_payload_decoders.c" },
+  "menu-system": { detail: "Reenvía las entradas remotas y publica las selecciones y ventanas que informa F4.", path: "src/ws_bridge/reports.inc" },
+  "render-3d": { detail: "Sirve el modelo y los decodificadores de LittleFS después de verificar el manifiesto Web.", path: "src/webserver_ws.cpp" },
+  pcb: { detail: "Usa el enlace UART con F4 y el layout de Flash seleccionado por PlatformIO.", path: "platformio.ini" },
+};
+
+export const DOC_TOPICS: DocTopic[] = sourceTopics.map(topic => {
+  const { detail, path } = espByTopic[topic.slug];
+  const esp: DocTopicVariant = {
+    summary: detail,
+    scope: "Responsabilidad del ESP en este subsistema.",
+    sections: [],
+    flow: [],
+    media: [],
+    references: [{ label: "Firmware ESP", path: `FirmESP01MicroArduino2025/${path}`, note: detail }],
+  };
+  return { ...topic, variants: { ...topic.variants, esp } };
+});
+
 export function getDocTopic(slug?: string) {
   return DOC_TOPICS.find((topic) => topic.slug === slug);
 }
 
 export function getDocFirmwareTarget(value: string | null | undefined): DocFirmwareTarget {
-  return value === "f4" ? "f4" : "web";
+  return value === "f4" || value === "esp" ? value : "web";
 }
 
 export function docsTargetSearch(target: DocFirmwareTarget): string {

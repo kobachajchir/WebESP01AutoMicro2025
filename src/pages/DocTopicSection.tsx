@@ -136,6 +136,7 @@ export default function DocTopicSection() {
  </div>
  </div>
 
+ {!!variant.flow.length && (
  <section className="docs-content-card app-panel p-5 md:p-6">
  <div className="app-kicker mb-3">Interconexión entre módulos</div>
  <h3 className="text-2xl font-black text-[var(--ui-text)] md:text-3xl">
@@ -163,6 +164,7 @@ export default function DocTopicSection() {
  ))}
  </ol>
  </section>
+ )}
 
  <div className="grid gap-4 lg:grid-cols-2">
  {variant.sections.map((section, index) => (
@@ -190,6 +192,7 @@ export default function DocTopicSection() {
  ))}
  </div>
 
+ {!!variant.media.length && (
  <section className="docs-content-card app-panel p-5 md:p-6">
  <div className="app-kicker mb-3">Imágenes, diagramas y fotos</div>
  <h3 className="text-2xl font-black text-[var(--ui-text)] md:text-3xl">
@@ -210,6 +213,7 @@ export default function DocTopicSection() {
  ))}
  </div>
  </section>
+ )}
 
  <section className="docs-content-card app-panel p-5 md:p-6">
  <div className="app-kicker mb-3">Trazabilidad</div>
