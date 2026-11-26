@@ -24,8 +24,8 @@ function buttonForKey(key: string): RemoteButtonKind | null {
 }
 
 function directionForKey(key: string): "left" | "right" | null {
-  if (key === "arrowup") return "left";
-  if (key === "arrowdown") return "right";
+  if (key === "arrowup" || key === "arrowleft") return "left";
+  if (key === "arrowdown" || key === "arrowright") return "right";
   return null;
 }
 
@@ -50,16 +50,17 @@ export function useScreenStreamKeyboard({
     const shouldIgnoreAction = (event: KeyboardEvent) =>
       event.isComposing || event.ctrlKey || event.altKey || event.metaKey;
     const captureKey = (event: KeyboardEvent) => {
-      if (!(event.target instanceof Node) || !scope.contains(event.target)) return false;
-
-      // Dentro del visor ninguna tecla navega, selecciona o activa controles HTML.
+      if (!(event.target instanceof Element) || !scope.contains(event.target) ||
+          event.target.closest("input, textarea, select, [contenteditable], [data-oled-own-keys]")) return false;
+      const key = event.key.toLowerCase();
+      if (!buttonForKey(key) && !directionForKey(key) && key !== "r") return false;
       event.preventDefault();
       event.stopImmediatePropagation();
       return true;
     };
 
     const onKeyDown = (event: KeyboardEvent) => {
-      if (!captureKey(event) || shouldIgnoreAction(event) || event.repeat) return;
+      if (shouldIgnoreAction(event) || !captureKey(event) || event.repeat) return;
 
       const key = event.key.toLowerCase();
       const kind = buttonForKey(key);
@@ -72,7 +73,7 @@ export function useScreenStreamKeyboard({
     };
 
     const onKeyUp = (event: KeyboardEvent) => {
-      const captured = captureKey(event);
+      const captured = !shouldIgnoreAction(event) && captureKey(event);
       const key = event.key.toLowerCase();
       if (!heldKeys.delete(key)) return;
 

@@ -1,6 +1,7 @@
 // ScreenDashboardPanel.tsx
 import { useState, useEffect } from "react";
 import ScreenStreamWorkspace from "./ScreenStreamWorkspace";
+import { useScreenStreamModal } from "../contexts/ScreenStreamModalContext";
 
 interface ScreenDashboardPanelProps {
  compact?: boolean;
@@ -10,6 +11,7 @@ export default function ScreenDashboardPanel({
  compact = false,
 }: ScreenDashboardPanelProps) {
  const [screenVisible, setScreenVisible] = useState(false);
+ const { isOpen: globalViewerOpen } = useScreenStreamModal();
  const [hovered, setHovered] = useState(false);
  const [accentBorder30, setAccentBorder30] = useState<string>(
  "rgba(34,211,238,0.3)",
@@ -121,7 +123,7 @@ export default function ScreenDashboardPanel({
  : "hidden"
  }
  >
- <ScreenStreamWorkspace mirrorActive={screenVisible} />
+ {screenVisible && !globalViewerOpen && <ScreenStreamWorkspace />}
  </section>
  </section>
  );

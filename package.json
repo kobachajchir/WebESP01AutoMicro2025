@@ -1,7 +1,7 @@
 {
   "name": "webesp01automicro2025",
   "private": true,
-  "version": "4.1.0",
+  "version": "4.2.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -12,7 +12,7 @@
     "lint": "eslint .",
     "test:ir": "node --experimental-strip-types --test tests/irObjectModel.test.ts tests/irCalibration.test.ts tests/irSensorFrame.test.ts",
     "test:protocol": "node --experimental-strip-types --test tests/protocolContracts.test.ts tests/screenMenuState.test.ts tests/screenReports.test.ts tests/screenCatalog.test.ts",
-    "test:oled": "node --experimental-strip-types --test tests/oledCanvasRasterizer.test.ts tests/oledCanvasProtocol.test.ts",
+    "test:oled": "node --experimental-strip-types --test tests/oledCanvasRasterizer.test.ts tests/oledCanvasProtocol.test.ts tests/oledLiveState.test.ts",
     "test:oled-parity": "node --experimental-strip-types tools/verify-oled-mirror.mjs",
     "test:wifi": "node --experimental-strip-types --test tests/wifiModeSwitch.test.ts",
     "test": "npm run test:ir && npm run test:protocol && npm run test:oled && npm run test:wifi",

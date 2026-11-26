@@ -17,7 +17,8 @@ interface ModalProps {
   ariaLabelledBy?: string;
   ariaDescribedBy?: string;
   closeDisabled?: boolean;
-  motionPreset?: "default" | "motor";
+  motionPreset?: "default" | "motor" | "oled";
+  motionOrigin?: string;
 }
 
 const Modal: React.FC<ModalProps> = ({
@@ -31,7 +32,8 @@ const Modal: React.FC<ModalProps> = ({
   ariaLabelledBy,
   ariaDescribedBy,
   closeDisabled = false,
-  motionPreset = "default"
+  motionPreset = "default",
+  motionOrigin,
 }) => {
   const isMobile = useMediaQuery("(max-width: 640px)");
   const reduceMotion = useReducedMotion();
@@ -40,7 +42,11 @@ const Modal: React.FC<ModalProps> = ({
   const onCloseRef = useRef(onClose);
   const closedPanel = {
     opacity: 0,
-    transform: reduceMotion ? "translateY(0) scale(1)" : isMobile ? (motionPreset === "motor" ? "translateY(32px)" : "translateY(100%)") : (motionPreset === "motor" ? "translateY(8px) scale(0.96)" : "translateY(12px) scale(0.97)"),
+    transform: reduceMotion || (motionPreset === "oled" && !motionOrigin)
+      ? "translateY(0) scale(1)"
+      : motionPreset === "oled" ? "translateY(4px) scale(0.94)"
+      : isMobile ? (motionPreset === "motor" ? "translateY(32px)" : "translateY(100%)")
+      : (motionPreset === "motor" ? "translateY(8px) scale(0.96)" : "translateY(12px) scale(0.97)"),
   };
   useModalScrollLock(isOpen);
 
@@ -160,6 +166,7 @@ const Modal: React.FC<ModalProps> = ({
             variants={{ closed: closedPanel, open: { opacity: 1, transform: "translateY(0) scale(1)" } }}
             transition={{ duration: reduceMotion ? 0.12 : 0.24, ease: [0.23, 1, 0.32, 1] }}
             className={`app-dialog relative z-10 overflow-hidden flex flex-col ${containerClassnames}`}
+            style={motionOrigin ? { transformOrigin: motionOrigin } : undefined}
           >
             {/* Botón cerrar */}
             <button

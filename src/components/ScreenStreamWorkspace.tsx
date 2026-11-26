@@ -1,1784 +1,385 @@
-// src/components/ScreenStreamWorkspace.tsx
-import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { useSavedOledScreens } from "../contexts/SavedOledScreensContext";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { useScreen } from "../contexts/ScreenContext";
+import { useSavedOledScreens } from "../contexts/SavedOledScreensContext";
 import { useWebSocket } from "../hooks/useWebSocket";
+import { useCarMode } from "../contexts/CarModeContext";
+import { useScreenStreamModal } from "../contexts/ScreenStreamModalContext";
+import useUser from "../contexts/UserContext";
 import type { ScreenStreamKeyboardActions } from "../hooks/useScreenStreamKeyboard";
 import { formatScreenCodeHex, SCREEN_GET_CURRENT_COMMAND } from "../types/ScreenTypes";
 import { ESP_COMMANDS } from "../protocol/wsApi";
+import {
+  getStmRemoteCommandMode, STM_LEGACY_REMOTE_COMMANDS, STM_REMOTE_COMMAND_MODE, STM_REMOTE_INPUT_COMMANDS,
+} from "../types/RemoteBridgeTypes";
+import { getStmRemoteActionFeedback } from "../utils/stmRemoteActionFeedback";
 import OledMirrorCanvas from "../features/oledMirror/OledMirrorCanvas";
-import { readOledFrame, type OledFrame, type OledMirrorReading } from "../features/oledMirror/oledMirror";
-import OledCommandPreview from "./OledCommandPreview";
-import PinScreenModal from "./PinScreenModal";
-import useUser from "../contexts/UserContext";
-import { useCarMode } from "../contexts/CarModeContext";
+import { useLiveOledCapture } from "../features/oledMirror/useLiveOledCapture";
+import { isLocalOledScreen, readOledTarget, sameOledInputTarget, type OledRefreshMode, type OledTarget } from "../features/oledMirror/liveOledState";
 import { useOledCanvasTransfer } from "../features/oledEditor/useOledCanvasTransfer";
 import { rasterizeOledDocument } from "../features/oledEditor/oledCanvasRasterizer";
 import { OLED_CANVAS_SCREEN_CODE } from "../features/oledEditor/oledCanvasProtocol";
-import {
- getStmRemoteCommandMode,
- STM_LEGACY_REMOTE_COMMANDS,
- STM_REMOTE_COMMAND_MODE,
- STM_REMOTE_INPUT_COMMANDS,
- toRemotePressKindLabel,
-} from "../types/RemoteBridgeTypes";
-import {
- SCREEN_CODE_CONNECTIVITY_ESP_MENU,
- SCREEN_CODE_CONNECTIVITY_WIFI_MENU,
- SCREEN_CODE_CONNECTIVITY_WIFI_RESULTS,
- SCREEN_CODE_CORE_MAIN_MENU,
- SCREEN_CODE_SENSORS_DISPLAY_MENU,
- SCREEN_CODE_SENSORS_MENU,
- SCREEN_CODE_SETTINGS_MENU,
-} from "../screens/screenCodes";
-import { getStmRemoteActionFeedback } from "../utils/stmRemoteActionFeedback";
+import { getOledBitmapAsset } from "../screens/bitmapAssets";
+import OledCommandPreview from "./OledCommandPreview";
+import PinScreenModal from "./PinScreenModal";
+import SegmentedControl from "./SegmentedControl";
+import "../features/oledMirror/liveOled.css";
 
-const LONG_PRESS_THRESHOLD_MS = 300;
-const POST_COMMAND_SCREEN_REFRESH_DELAY_MS = 120;
-
-const UNER_SCREEN_PAGE_DIR_UP = 0x00;
-const UNER_SCREEN_PAGE_DIR_DOWN = 0x01;
-
-const UNER_PRESS_KIND_SHORT = 0x00;
-const UNER_PRESS_KIND_LONG = 0x01;
-
-type ScreenPageDirection = "up" | "down";
-type AuxButtonKind = "encoder" | "user";
-// DEBUG temporal: un registro por comando de teclado, solo al soltar la tecla.
-type KeyboardCommandDebug = {
- key: string;
- heldMs?: number;
+const refreshKey = "automicro-oled-refresh-mode";
+const refreshOptions = [
+  { value: "periodic", label: "Periódica" },
+  { value: "change", label: "Al cambiar" },
+] as const;
+const holdMs = 300;
+const actionNames = {
+  ROTATE_LEFT: "Giro a la izquierda",
+  ROTATE_RIGHT: "Giro a la derecha",
+  ENCODER_BUTTON: "Encoder",
+  USER_BUTTON: "Usuario",
+  MENU_ITEM_CLICK: "Selección de fila",
+  REQUEST_SCREEN_PAGE: "Cambio de página",
 };
-const KEYBOARD_DEBUG_PREFIX = "[DEBUG][Pantalla en vivo][teclado]";
-const Icon_Encoder_bits = new Uint8Array([
- 0xf8, 0x03, 0xfc, 0x07, 0x0e, 0x0e, 0xf7, 0x1d, 0xfb, 0x1b, 0xfb, 0x1b, 0xfb,
- 0x1b, 0xfb, 0x1b, 0xfb, 0x1b, 0xf7, 0x1d, 0x0e, 0x0e, 0xfc, 0x07, 0xf8, 0x03,
-]);
 
-const Icon_UserBtn_bits = new Uint8Array([
- 0xe0, 0x03, 0x38, 0x0e, 0xcc, 0x19, 0xf6, 0x37, 0xfa, 0x2f, 0xfb, 0x6f, 0xfd,
- 0x5f, 0xfd, 0x5f, 0xfd, 0x5f, 0xfb, 0x6f, 0xfa, 0x2f, 0xf6, 0x37, 0xcc, 0x19,
- 0x38, 0x0e, 0xe0, 0x03, 0x00, 0x00,
-]);
+type Input = keyof typeof actionNames;
+type Button = "user" | "encoder";
+type Notice = { text: string; tone: "info" | "success" | "warning" | "error" };
+type Press = { kind: Button; started: number; target: OledTarget; timer: number };
 
-function screenCodeToLeBytes(screenCode: number): number[] {
- const value = screenCode >>> 0;
- return [
- value & 0xff,
- (value >>> 8) & 0xff,
- (value >>> 16) & 0xff,
- (value >>> 24) & 0xff,
- ];
+function initialMode(): OledRefreshMode {
+  try { return localStorage.getItem(refreshKey) === "change" ? "change" : "periodic"; }
+  catch { return "periodic"; }
 }
 
-function buildScreenPagePayload(
- screenCode: number,
- direction: ScreenPageDirection,
-): number[] {
- return [
- ...screenCodeToLeBytes(screenCode),
- direction === "up" ? UNER_SCREEN_PAGE_DIR_UP : UNER_SCREEN_PAGE_DIR_DOWN,
- ];
-}
-
-function buildMenuItemClickPayload(
- screenCode: number,
- item: 1 | 2 | 3,
-): number[] {
- return [...screenCodeToLeBytes(screenCode), item];
-}
-
-function buildAuxButtonPayload(
- screenCode: number,
- pressKind: number,
-): number[] {
- return [...screenCodeToLeBytes(screenCode), pressKind];
-}
-
-function buildEncoderRotatePayload(screenCode: number): number[] {
- return [...screenCodeToLeBytes(screenCode)];
-}
-
-function createCommandRequestId(): string {
- return typeof crypto !== "undefined" && "randomUUID" in crypto
- ? crypto.randomUUID()
- : `screen-cmd-${Date.now()}-${Math.random().toString(16).slice(2)}`;
+function legacyPayload(code: number, trailing?: number) {
+  const bytes = [code & 255, (code >>> 8) & 255, (code >>> 16) & 255, code >>> 24];
+  if (trailing !== undefined) bytes.push(trailing);
+  return bytes;
 }
 
 export default function ScreenStreamWorkspace({
- isModal = false,
- mirrorActive = true,
- keyboardActionsRef,
+  isModal = false, mirrorActive = true, keyboardActionsRef,
 }: {
- isModal?: boolean;
- mirrorActive?: boolean;
- keyboardActionsRef?: React.RefObject<ScreenStreamKeyboardActions | null>;
+  isModal?: boolean;
+  mirrorActive?: boolean;
+  keyboardActionsRef?: React.RefObject<ScreenStreamKeyboardActions | null>;
 }) {
- const { validatePin, remotePinAuthenticated } = useUser();
- const { connected, hello, request } = useWebSocket();
- const { currentScreen, requestCurrentScreen } = useScreen();
- const { rawMode, requestCarMode } = useCarMode();
- const { savedScreens } = useSavedOledScreens();
- const oledCanvasTransfer = useOledCanvasTransfer();
- const stmRemoteCommandMode = getStmRemoteCommandMode();
-
- const [hoverSync, setHoverSync] = useState(false);
- const [hoverSync2, setHoverSync2] = useState(false);
-
- const [openScreenDetails, setOpenScreenDetails] = useState(false);
- const [, setSelectedMenuItem] = useState<number>(1);
-
- const [hoverMenuUp, setHoverMenuUp] = useState(false);
- const [hoverMenuDown, setHoverMenuDown] = useState(false);
-
- const [hoverMenuItem1, setHoverMenuItem1] = useState(false);
- const [hoverMenuItem2, setHoverMenuItem2] = useState(false);
- const [hoverMenuItem3, setHoverMenuItem3] = useState(false);
-
- const [hoverInfo, setHoverInfo] = useState(false);
-
- const [hoverEncoderBtn, setHoverEncoderBtn] = useState(false);
- const [hoverUserBtn, setHoverUserBtn] = useState(false);
- const [hoverRotateLeft, setHoverRotateLeft] = useState(false);
- const [hoverRotateRight, setHoverRotateRight] = useState(false);
- const [savedScreensOpen, setSavedScreensOpen] = useState(false);
- const [remoteCommandStatus, setRemoteCommandStatus] = useState<{
- tone: "idle" | "loading" | "success" | "error";
- message: string;
- }>({ tone: "idle", message: "Controles remotos listos." });
- const canUseSavedScreens = rawMode === 0x02 &&
- currentScreen?.screenCode === OLED_CANVAS_SCREEN_CODE;
-
- const [pressedMenuItem, setPressedMenuItem] = useState<number | null>(null);
- const [pressedScrollDir, setPressedScrollDir] =
- useState<ScreenPageDirection | null>(null);
- const [pressedRotate, setPressedRotate] = useState<"left" | "right" | null>(
- null,
- );
-
-
-
- const [pressedAuxButtons, setPressedAuxButtons] = useState<
- Record<AuxButtonKind, boolean>
- >({
- encoder: false,
- user: false,
- });
- const [longPressActive, setLongPressActive] = useState<
- Record<AuxButtonKind, boolean>
- >({
- encoder: false,
- user: false,
- });
-
- const auxPressStartRef = useRef<Record<AuxButtonKind, number | null>>({
- encoder: null,
- user: null,
- });
-
- const auxLongPressTimeoutRef = useRef<Record<AuxButtonKind, number | null>>({
- encoder: null,
- user: null,
- });
-
- const currentScreenRef = useRef(currentScreen);
- const refreshTimeoutRef = useRef<number | null>(null);
- const manualSyncRequestRef = useRef<string | null>(null);
- const manualSyncTimeoutRef = useRef<number | null>(null);
- const previewMeasureRef = useRef<HTMLDivElement | null>(null);
- const [previewHeight, setPreviewHeight] = useState<number>(256);
-
- const mirrorAvailable = mirrorActive && connected && remotePinAuthenticated && hello?.features?.oledMirror === true;
- const [mirror, setMirror] = useState<OledMirrorReading>({ state: "waiting" });
- const frame = mirrorAvailable && mirror.state === "ready" &&
-   (!currentScreen || currentScreen.screenCode === mirror.frame.screenCode) ? mirror.frame : null;
-
- useEffect(() => {
- if (!mirrorAvailable) return;
- let active = true;
- let previous: OledFrame | undefined;
- let timer: number | undefined;
- const refresh = async () => {
- let delay = 450;
- try {
- const result = await readOledFrame((part, generation) => {
- if (!active) throw new Error("Visor cerrado");
- return request(ESP_COMMANDS.READ_OLED_FRAME, { part, generation }, { timeoutMs: 1250 });
- }, previous);
- if (!active) return;
- previous = result.state === "ready" ? result.frame : undefined;
- setMirror(result);
- } catch {
- if (!active) return;
- previous = undefined;
- setMirror({ state: "waiting" });
- delay = 1500;
- }
- timer = window.setTimeout(refresh, delay);
- };
- setMirror({ state: "waiting" });
- void refresh();
- return () => {
- active = false;
- window.clearTimeout(timer);
- };
- }, [mirrorAvailable, request]);
-
- const notificationRemainingMs = readFiniteNumber(currentScreen?.rawData?.remainingMs);
- const notificationTotalMs = readFiniteNumber(currentScreen?.rawData?.totalMs);
- const notificationActive = currentScreen?.rawData?.notificationActive === true
- || (notificationRemainingMs !== null && notificationRemainingMs > 0);
-
- const isKnownSelectableScreen = isMenuControlScreenCode(
- currentScreen?.screenCode,
- );
- const itemsCount = currentScreen?.itemsCount ?? 0;
- const screenHasMenuItems = Boolean(
- currentScreen &&
- (currentScreen.hasMenuItems || itemsCount > 0 || isKnownSelectableScreen),
- );
- const isValidationScreen = currentScreen?.isValidationScreen ?? false;
- const pinDigitsCount = Math.max(0, currentScreen?.pinDigitsCount ?? 0);
-
- const currentPage = Math.max(1, currentScreen?.currentMenuPage ?? 1);
- const totalPages = Math.max(1, currentScreen?.totalMenuPages ?? 1);
- const selectedIndex = currentScreen?.selectedIndex ?? null;
- const visibleStartIndex = currentScreen?.visibleStartIndex ?? 0;
- const visibleEndIndex = currentScreen?.visibleEndIndex ?? 0;
-
- const [openPinValidationModal, setOpenPinValidationModal] = useState(false);
-
- const visibleButtonsCount = screenHasMenuItems
- ? readFiniteNumber(currentScreen?.rawData?.visibleCount) ?? 0
- : 0;
-
- useEffect(() => {
- currentScreenRef.current = currentScreen;
- }, [currentScreen]);
-
- useEffect(() => {
- const target = previewMeasureRef.current;
- if (!target) return;
-
- const updateHeight = () => {
- const rect = target.getBoundingClientRect();
- if (rect.height > 0) {
- setPreviewHeight(rect.height);
- }
- };
-
- updateHeight();
-
- const observer = new ResizeObserver(() => {
- updateHeight();
- });
-
- observer.observe(target);
-
- return () => {
- observer.disconnect();
- };
- }, [isModal]);
-
- useEffect(() => {
- const auxLongPressTimers = auxLongPressTimeoutRef.current;
- return () => {
- if (refreshTimeoutRef.current !== null) {
- window.clearTimeout(refreshTimeoutRef.current);
- }
- if (manualSyncTimeoutRef.current !== null) {
- window.clearTimeout(manualSyncTimeoutRef.current);
- }
- (Object.keys(auxLongPressTimers) as AuxButtonKind[]).forEach((kind) => {
- const timer = auxLongPressTimers[kind];
- if (timer !== null) window.clearTimeout(timer);
- });
- };
- }, []);
-
- useEffect(() => {
- if (!currentScreen?.requestId || currentScreen.requestId !== manualSyncRequestRef.current) {
- return;
- }
-
- manualSyncRequestRef.current = null;
- if (manualSyncTimeoutRef.current !== null) {
- window.clearTimeout(manualSyncTimeoutRef.current);
- manualSyncTimeoutRef.current = null;
- }
- setRemoteCommandStatus({
- tone: "success",
- message: currentScreen.hasMenuItems
- ? `Pantalla y seleccion ${currentScreen.selectedIndex ?? 0} sincronizadas desde la F4.`
- : "Pantalla sincronizada desde la F4.",
- });
- }, [currentScreen]);
-
- const scheduleScreenRefresh = () => {
- if (refreshTimeoutRef.current !== null) {
- window.clearTimeout(refreshTimeoutRef.current);
- }
-
- refreshTimeoutRef.current = window.setTimeout(() => {
- requestCurrentScreen();
- requestCarMode();
- }, POST_COMMAND_SCREEN_REFRESH_DELAY_MS);
- };
-
- const logKeyboardCommand = (
- legacyCommand: string,
- jsonCommand: string,
- jsonParams: Record<string, unknown>,
- payload: number[] | null,
- keyboardDebug: KeyboardCommandDebug,
- ) => {
- const useJsonCommand = stmRemoteCommandMode === STM_REMOTE_COMMAND_MODE.JSON;
- const blockedReason = !connected
- ? "WebSocket desconectado"
- : !remotePinAuthenticated
- ? "Sesion PIN no autorizada"
- : jsonParams.screenCode == null
- ? "Sin pantalla activa"
- : null;
- console.log(`${KEYBOARD_DEBUG_PREFIX} comando al soltar`, {
- ...keyboardDebug,
- event: "keyup",
- command: useJsonCommand ? jsonCommand : legacyCommand,
- legacyCommand,
- params: useJsonCommand ? jsonParams : { payload },
- screenCode: jsonParams.screenCode,
- pressKind: jsonParams.pressKind,
- payloadHex: payload?.map((byte) => byte.toString(16).toUpperCase().padStart(2, "0")).join(" ") ?? null,
- canSend: blockedReason === null,
- blockedReason,
- });
- };
-
- const dispatchStmCommand = async (
- legacyCommand: string,
- payloadOrOptionsOrDescription:
- | number[]
- | {
- payload?: number[];
- jsonCommand?: string;
- jsonParams?: Record<string, unknown>;
- }
- | string,
- descriptionOrOptions?:
- | string
- | {
- payload?: number[];
- jsonCommand?: string;
- jsonParams?: Record<string, unknown>;
- },
- inputSource: "pointer" | "keyboard" = "pointer",
- ) => {
- const description =
- typeof payloadOrOptionsOrDescription === "string"
- ? payloadOrOptionsOrDescription
- : typeof descriptionOrOptions === "string"
- ? descriptionOrOptions
- : "Sin descripcion";
- const options = normalizeStmCommandOptions(
- payloadOrOptionsOrDescription,
- descriptionOrOptions,
- );
- const payload = options.payload ?? [];
- const useJsonCommand =
- stmRemoteCommandMode === STM_REMOTE_COMMAND_MODE.JSON &&
- Boolean(options.jsonCommand);
- const command = useJsonCommand ? options.jsonCommand! : legacyCommand;
- if (inputSource !== "keyboard") {
- console.log("[UNER][WEB->MCU] comando solicitado", {
- command,
- description,
- bridgeMode: useJsonCommand ? "json" : "legacy-hex",
- payloadHex: payload
- .map((byte) => byte.toString(16).toUpperCase().padStart(2, "0"))
- .join(" "),
- payloadBytes: payload,
- params: options.jsonParams,
- });
- }
-
- if (!connected) {
- if (inputSource !== "keyboard") {
- console.warn("[UNER][WEB->MCU] no conectado, comando ignorado", {
- command,
- description,
- });
- }
- setRemoteCommandStatus({ tone: "error", message: "No hay WebSocket activo." });
- return false;
- }
-
- if (!remotePinAuthenticated) {
- setRemoteCommandStatus({
- tone: "error",
- message: "La sesion PIN no esta autorizada. Volve a ingresar.",
- });
- return false;
- }
-
- const requestId = createCommandRequestId();
-
- setRemoteCommandStatus({ tone: "loading", message: `Enviando: ${description}` });
- try {
- await request(
- command,
- useJsonCommand ? options.jsonParams ?? {} : { payload },
- { requestId, timeoutMs: 3_500 },
- );
- setRemoteCommandStatus({ tone: "success", message: `Confirmado por F4: ${description}` });
- return true;
- } catch (cause) {
- const feedback = getStmRemoteActionFeedback(cause, description);
- setRemoteCommandStatus({
- tone: "error",
- message: feedback.message,
- });
- if (feedback.refreshScreen) scheduleScreenRefresh();
- return false;
- }
- };
-
- const getAccentButtonStyle = (
- hovered: boolean,
- pressed = false,
- longPressed = false,
- ): React.CSSProperties => {
- if (longPressed) {
- return {
- background: "#f59e0b",
- color: "#0f172a",
- borderColor: "#fbbf24",
- transform: "scale(0.94)",
- boxShadow: "0 0 0 3px rgba(251,191,36,0.28)",
- };
- }
-
- if (pressed) {
- return {
- background: "var(--ui-action-bg)",
- color: "var(--ui-action-ink)",
- borderColor: "var(--ui-action-bg)",
- transform: "scale(0.94)",
- boxShadow: "0 0 0 2px var(--ui-accent-wash) inset",
- };
- }
-
- if (hovered) {
- return {
- background: "var(--ui-action-hover-bg)",
- color: "var(--ui-action-hover-ink)",
- borderColor: "var(--ui-action-hover-bg)",
- };
- }
-
- return {
- borderColor: "var(--ui-action-bg)",
- color: "var(--ui-action-ink)",
- background: "var(--ui-action-bg)",
- };
- };
-
- const animateMenuItemPress = (item: number) => {
- setPressedMenuItem(item);
- window.setTimeout(() => {
- setPressedMenuItem((prev) => (prev === item ? null : prev));
- }, 140);
- };
-
- const animateScrollPress = (direction: ScreenPageDirection) => {
- setPressedScrollDir(direction);
- window.setTimeout(() => {
- setPressedScrollDir((prev) => (prev === direction ? null : prev));
- }, 140);
- };
-
- const animateRotatePress = (direction: "left" | "right") => {
- setPressedRotate(direction);
- window.setTimeout(() => {
- setPressedRotate((prev) => (prev === direction ? null : prev));
- }, 140);
- };
-
- const handleMenuItemClick = (item: 1 | 2 | 3) => {
- if (!currentScreen || !screenHasMenuItems) {
- console.warn("[Menu] No hay currentScreen o el menú no tiene items");
- return;
- }
-
- if (item > visibleButtonsCount) {
- return;
- }
-
- setSelectedMenuItem(item);
- animateMenuItemPress(item);
-
- const payload = buildMenuItemClickPayload(currentScreen.screenCode, item);
-
- void dispatchStmCommand(
- STM_LEGACY_REMOTE_COMMANDS.MENU_ITEM_CLICK,
- {
- payload,
- jsonCommand: STM_REMOTE_INPUT_COMMANDS.MENU_ITEM_CLICK,
- jsonParams: { screenCode: currentScreen.screenCode, item },
- },
- `Emular click físico sobre item visible ${item}`,
- ).then((ok) => { if (ok) scheduleScreenRefresh(); });
- };
-
- const handleMenuScroll = (direction: ScreenPageDirection) => {
- if (!currentScreen || !screenHasMenuItems) {
- console.warn("[Menu] No hay currentScreen o el menú no tiene paginación");
- return;
- }
-
- if (direction === "up" && currentPage <= 1) {
- return;
- }
-
- if (direction === "down" && currentPage >= totalPages) {
- return;
- }
-
- animateScrollPress(direction);
-
- const payload = buildScreenPagePayload(currentScreen.screenCode, direction);
-
- void dispatchStmCommand(
- STM_LEGACY_REMOTE_COMMANDS.REQUEST_SCREEN_PAGE,
- {
- payload,
- jsonCommand: STM_REMOTE_INPUT_COMMANDS.REQUEST_SCREEN_PAGE,
- jsonParams: { screenCode: currentScreen.screenCode, direction },
- },
- direction === "up"
- ? "Solicitar página anterior de la screen actual"
- : "Solicitar página siguiente de la screen actual",
- ).then((ok) => { if (ok) scheduleScreenRefresh(); });
- };
-
- const startAuxPress = (kind: AuxButtonKind) => {
- if (auxPressStartRef.current[kind] !== null) return;
-
- auxPressStartRef.current[kind] = Date.now();
- setPressedAuxButtons((prev) => ({ ...prev, [kind]: true }));
- setLongPressActive((prev) => ({ ...prev, [kind]: false }));
-
- if (auxLongPressTimeoutRef.current[kind] !== null) {
- window.clearTimeout(auxLongPressTimeoutRef.current[kind]!);
- }
-
- auxLongPressTimeoutRef.current[kind] = window.setTimeout(() => {
- auxLongPressTimeoutRef.current[kind] = null;
- if (auxPressStartRef.current[kind] === null) return;
- setLongPressActive((prev) => ({ ...prev, [kind]: true }));
- }, LONG_PRESS_THRESHOLD_MS);
- };
-
- const cancelAuxPress = (kind: AuxButtonKind) => {
- auxPressStartRef.current[kind] = null;
- setPressedAuxButtons((prev) => ({ ...prev, [kind]: false }));
- setLongPressActive((prev) => ({ ...prev, [kind]: false }));
-
- if (auxLongPressTimeoutRef.current[kind] !== null) {
- window.clearTimeout(auxLongPressTimeoutRef.current[kind]!);
- auxLongPressTimeoutRef.current[kind] = null;
- }
- };
-
- const releaseAuxPress = (kind: AuxButtonKind, inputSource: "pointer" | "keyboard" = "pointer") => {
- const startedAt = auxPressStartRef.current[kind];
- cancelAuxPress(kind);
-
- if (startedAt === null) return;
-
- const heldMs = Date.now() - startedAt;
- const pressKind =
- heldMs >= LONG_PRESS_THRESHOLD_MS
- ? UNER_PRESS_KIND_LONG
- : UNER_PRESS_KIND_SHORT;
-
- const legacyCommand =
- kind === "encoder"
- ? STM_LEGACY_REMOTE_COMMANDS.ENCODER_BUTTON
- : STM_LEGACY_REMOTE_COMMANDS.USER_BUTTON;
- const jsonCommand =
- kind === "encoder"
- ? STM_REMOTE_INPUT_COMMANDS.ENCODER_BUTTON
- : STM_REMOTE_INPUT_COMMANDS.USER_BUTTON;
-
- const screenCode = currentScreen?.screenCode ?? null;
- const jsonParams = { screenCode, pressKind: toRemotePressKindLabel(pressKind) };
- const payload = screenCode === null ? null : buildAuxButtonPayload(screenCode, pressKind);
- if (inputSource === "keyboard") {
- logKeyboardCommand(legacyCommand, jsonCommand, jsonParams, payload, {
- key: kind === "user" ? "U" : "M", heldMs,
- });
- }
- if (payload === null) return;
-
- void dispatchStmCommand(
- legacyCommand,
- {
- payload,
- jsonCommand,
- jsonParams,
- },
- `${kind === "encoder" ? "Emular botón encoder" : "Emular botón user"} como ${
- pressKind === UNER_PRESS_KIND_LONG ? "longpress" : "shortpress"
- }`,
- inputSource,
- ).then((ok) => { if (ok) scheduleScreenRefresh(); });
-
- };
-
- const handleEncoderRotate = (direction: "left" | "right", inputSource: "pointer" | "keyboard" = "pointer") => {
- if (!currentScreen && inputSource !== "keyboard") {
- console.warn("[Encoder] No hay currentScreen para enviar rotación");
- return;
- }
-
- animateRotatePress(direction);
-
- const legacyCommand =
- direction === "left"
- ? STM_LEGACY_REMOTE_COMMANDS.ROTATE_LEFT
- : STM_LEGACY_REMOTE_COMMANDS.ROTATE_RIGHT;
- const jsonCommand =
- direction === "left"
- ? STM_REMOTE_INPUT_COMMANDS.ROTATE_LEFT
- : STM_REMOTE_INPUT_COMMANDS.ROTATE_RIGHT;
-
- const screenCode = currentScreen?.screenCode ?? null;
- const jsonParams = { screenCode };
- const payload = screenCode === null ? null : buildEncoderRotatePayload(screenCode);
- if (inputSource === "keyboard") {
- logKeyboardCommand(legacyCommand, jsonCommand, jsonParams, payload, {
- key: direction === "left" ? "ArrowUp" : "ArrowDown",
- });
- }
- if (payload === null) return;
-
- void dispatchStmCommand(
- legacyCommand,
- {
- payload,
- jsonCommand,
- jsonParams,
- },
- direction === "left"
- ? "Emular giro físico del encoder hacia la izquierda"
- : "Emular giro físico del encoder hacia la derecha",
- inputSource,
- ).then((ok) => { if (ok) scheduleScreenRefresh(); });
- };
-
- const handleValidatePin = async (pin: string) => {
- const screenAtSubmit = currentScreenRef.current;
-
- if (!screenAtSubmit) {
- return {
- ok: false,
- reason: "unknown" as const,
- message: "No hay pantalla STM activa para validar.",
- };
- }
-
- const validation = await validatePin(pin, screenAtSubmit.screenCode);
-
- if (!validation.ok) {
- return validation;
- }
-
- scheduleScreenRefresh();
- return validation;
- };
-
- const screenLabel = currentScreen
- ? currentScreen.known
- ? currentScreen.title
- : `Pantalla desconocida ${currentScreen.screenCodeHex}`
- : "Sin snapshot";
-
- const updateLabel =
- currentScreen?.updateKind === "screen.changed"
- ? "Stream"
- : currentScreen
- ? "Snapshot"
- : "Sin datos";
-
- const sourceLabel = currentScreen
- ? (currentScreen.sourceName ?? `source ${currentScreen.source ?? "?"}`)
- : "Sin source";
-
- const renderLabel = frame ? "Framebuffer F4 · SSD1306" : "Sin captura";
-
- const actionButtonStyle = (hovered: boolean): React.CSSProperties =>
- hovered
- ? {
- background: "var(--ui-accent)",
- color: "var(--ui-action-hover-ink)",
- borderColor: "var(--ui-accent)",
- }
- : {
- borderColor: "rgba(34,211,238,0.3)",
- color: "var(--ui-accent)",
- };
-
- const sendSavedScreen = async (screenId: string) => {
- const savedScreen = savedScreens.find((screen) => screen.id === screenId);
-
- if (!savedScreen) {
- return;
- }
-
- if (!canUseSavedScreens) {
- setRemoteCommandStatus({
- tone: "error",
- message: "En la F4 entra a Testeo > Pantalla > OLED Canvas antes de enviar.",
- });
- return;
- }
-
- setRemoteCommandStatus({
- tone: "loading",
- message: `Enviando "${savedScreen.title}" a la OLED...`,
- });
- try {
- await oledCanvasTransfer.send(rasterizeOledDocument(savedScreen.document));
- setRemoteCommandStatus({
- tone: "success",
- message: `"${savedScreen.title}" fue mostrada y confirmada por la F4.`,
- });
- } catch (cause) {
- setRemoteCommandStatus({
- tone: "error",
- message: cause instanceof Error ? cause.message : "No se pudo enviar la pantalla guardada.",
- });
- }
- };
-
- const handleManualScreenSync = (inputSource: "pointer" | "keyboard" = "pointer") => {
- if (inputSource === "keyboard") {
- const blockedReason = !connected ? "WebSocket desconectado"
- : !remotePinAuthenticated ? "Sesion PIN no autorizada" : null;
- // DEBUG: una sola traza de la accion R al soltar, con las consultas de sincronizacion.
- console.log(`${KEYBOARD_DEBUG_PREFIX} comando al soltar`, {
- key: "R", event: "keyup", command: SCREEN_GET_CURRENT_COMMAND,
- refreshCommands: [SCREEN_GET_CURRENT_COMMAND, ESP_COMMANDS.GET_CAR_MODE],
- params: {}, canSend: blockedReason === null, blockedReason,
- });
- }
- const requestId = requestCurrentScreen();
- requestCarMode();
- if (!requestId) {
- setRemoteCommandStatus({ tone: "error", message: "No hay una sesion F4 disponible para sincronizar." });
- return;
- }
-
- manualSyncRequestRef.current = requestId;
- setRemoteCommandStatus({
- tone: "loading",
- message: "Consultando pantalla y seleccion actual directamente en la F4...",
- });
- if (manualSyncTimeoutRef.current !== null) {
- window.clearTimeout(manualSyncTimeoutRef.current);
- }
- manualSyncTimeoutRef.current = window.setTimeout(() => {
- if (manualSyncRequestRef.current !== requestId) return;
- manualSyncRequestRef.current = null;
- manualSyncTimeoutRef.current = null;
- setRemoteCommandStatus({ tone: "error", message: "La F4 no respondio la sincronizacion de pantalla." });
- }, 3_500);
- };
-
- // El modal registra el teclado; el workspace aporta las acciones con el estado actual.
- useLayoutEffect(() => {
- if (!keyboardActionsRef) return;
- keyboardActionsRef.current = {
- active: !openPinValidationModal,
- onRotate: (direction) => handleEncoderRotate(direction, "keyboard"),
- onRefresh: () => handleManualScreenSync("keyboard"),
- onPressStart: startAuxPress,
- onPressRelease: (kind) => releaseAuxPress(kind, "keyboard"),
- onPressCancel: cancelAuxPress,
- };
- });
-
- useLayoutEffect(() => () => {
- if (keyboardActionsRef) keyboardActionsRef.current = null;
- }, [keyboardActionsRef]);
-
- return (
- <div
- className={`screen-stream-workspace flex w-full flex-col ${
- isModal ? "min-h-[72vh] screen-stream-workspace--modal" : ""
- }`}
- >
- <div
- className={`mb-6 flex w-full flex-col gap-4 ${
- isModal ? "" : "lg:flex-row lg:items-center lg:justify-between"
- }`}
- >
- <div className="flex flex-1 flex-col gap-4">
- {!isModal && (
- <div>
- <h2 className="text-2xl font-black uppercase text-[var(--ui-text)]">
- Pantalla STM
- </h2>
- <p className="mt-1 text-sm text-[var(--ui-muted)]">
- Render OLED vinculado al <code>screenCode</code> del bridge
- JSON.
- </p>
- </div>
- )}
-
- <div className="my-1 flex flex-wrap items-center gap-2">
- <PillWithTooltip
- label={updateLabel}
- tooltip={
- updateLabel === "Snapshot"
- ? "Snapshot: estado puntual pedido explícitamente desde la web al MCU."
- : updateLabel === "Stream"
- ? "Stream: actualización espontánea recibida desde el MCU."
- : "Sin datos de actualización."
- }
- tone="cyan"
- />
-
- {frame ? <PillWithTooltip label="Framebuffer F4" tooltip="Captura completa de los píxeles de F4." tone="emerald" /> : null}
-
- {notificationActive ? (
- <PillWithTooltip
- label={`Notificacion activa · ${formatRemainingSeconds(notificationRemainingMs)}`}
- tooltip={`La F4 informa el aviso transitorio activo y su tiempo restante${notificationTotalMs !== null ? ` de ${(notificationTotalMs / 1000).toFixed(1)} s` : ""}. Al finalizar enviara la pantalla restaurada.`}
- tone="cyan"
- />
- ) : null}
-
- {isValidationScreen && (
- <PillWithTooltip
- label="PIN"
- tooltip="Pantalla de validación. El panel lateral permite preparar un PIN local y enviarlo luego al bridge."
- tone="cyan"
- />
- )}
- </div>
-
- <div className="flex flex-col">
- <p className="text-xl font-black text-[var(--ui-text)]">{screenLabel}</p>
- <p className="mt-1 text-sm text-[var(--ui-muted)]">
-
- </p>
- </div>
-
- {isValidationScreen ? (
- //Aca iba la pill de pin validation, agregala
- <div className="app-panel-strong flex flex-row p-4">
- <p className="text-xs text-[var(--ui-muted)]">
- Esta pantalla es de validación. Podés ingresar el PIN y enviarlo
- al MCU para validar de manera remota.
- </p>
- </div>
- ) : (
- screenHasMenuItems && (
- <div className="app-panel-strong flex flex-row p-4">
- <p className="text-xs text-[var(--ui-muted)]">
- Podés navegar el menú con el encoder. Cada botón de fila requiere una ventana confirmada por F4.
- </p>
- </div>
- )
- )}
- </div>
- </div>
-
- <div className="flex w-full flex-col gap-4 pb-4">
- <div className="flex w-full flex-col gap-3">
- <div className="flex items-center justify-center text-xs font-semibold uppercase text-[var(--ui-muted)]">
- <div className="flex flex-row items-center gap-2">
- <div className="relative flex items-center justify-center">
- <button
- type="button"
- className="screen-render-info-button transition"
- aria-label="Información del render"
- title="Información del render"
- onMouseEnter={() => setHoverInfo(true)}
- onMouseLeave={() => setHoverInfo(false)}
- >
- <svg viewBox="0 0 24 24" aria-hidden="true">
- <path
- fill="currentColor"
- d="M11.25 10.5a.75.75 0 0 1 .75-.75h.05a.75.75 0 0 1 .75.75v6a.75.75 0 0 1-1.5 0V12a.75.75 0 0 1-.05-1.5ZM12 7.5a1 1 0 1 0 0-2 1 1 0 0 0 0 2Z"
- />
- <path
- fill="currentColor"
- fillRule="evenodd"
- d="M12 2.25a9.75 9.75 0 1 0 0 19.5 9.75 9.75 0 0 0 0-19.5Zm0 1.5a8.25 8.25 0 1 1 0 16.5 8.25 8.25 0 0 1 0-16.5Z"
- clipRule="evenodd"
- />
- </svg>
- </button>
-
- {hoverInfo && (
- <div className="absolute left-1/2 top-full z-20 mt-2 -translate-x-1/2 whitespace-nowrap rounded-md border border-cyan-300/20 bg-[var(--ui-bg-0)] px-3 py-2 text-[11px] normal-case text-[var(--ui-muted)] shadow-lg">
- Copia del framebuffer de 128 × 64 que genera el firmware F4.
- </div>
- )}
- </div>
-
- <span>OLED en vivo</span>
- <span>
- {currentPage}/{totalPages}
- </span>
- </div>
- </div>
-
- <div
- className={`screen-stream-preview-layout flex w-full gap-3 justify-center items-center flex-col lg:flex-row ${
- isModal ? "" : ""
- } `}
- >
- <div className="screen-stream-preview-column flex min-w-0 flex-col gap-3">
- <div
- ref={previewMeasureRef}
- className={`${isModal ? "w-full max-w-[980px]" : "w-fit"}`}
- >
- {frame ? (
- <OledMirrorCanvas pixels={frame.pixels} />
- ) : (
- <div className="flex aspect-[2/1] w-full items-center justify-center rounded-md border border-cyan-300/30 bg-[var(--ui-bg-0)] px-4 text-center text-xs text-[var(--ui-muted)]">
- {!connected ? "Sin conexión con el equipo." :
-   !remotePinAuthenticated ? "Se requiere una sesión F4 para ver la pantalla." :
-   !mirrorAvailable ? "El puente instalado no ofrece captura OLED." :
-   mirror.state === "private" ? "Pantalla privada. Se muestra solo en el equipo." :
-   "Esperando una captura completa de F4."}
- </div>
- )}
- </div>
-
- <div className="screen-live-controls">
- <ControlBlock title="Controles físicos">
- <div className="screen-live-button-row">
- <LabeledLiveControl title={isModal ? "BTN · U" : "BTN"}>
- <button
- type="button"
- onPointerDown={(event) => {
- event.currentTarget.setPointerCapture(event.pointerId);
- startAuxPress("user");
- }}
- onPointerUp={(event) => {
- releaseAuxPress("user");
- if (event.currentTarget.hasPointerCapture(event.pointerId)) {
- event.currentTarget.releasePointerCapture(event.pointerId);
- }
- }}
- onPointerCancel={(event) => {
- cancelAuxPress("user");
- if (event.currentTarget.hasPointerCapture(event.pointerId)) {
- event.currentTarget.releasePointerCapture(event.pointerId);
- }
- }}
- onLostPointerCapture={() => {
- if (auxPressStartRef.current.user !== null) cancelAuxPress("user");
- }}
- onMouseEnter={() => setHoverUserBtn(true)}
- onMouseLeave={() => setHoverUserBtn(false)}
- className="screen-live-button"
- style={getAccentButtonStyle(
- hoverUserBtn,
- pressedAuxButtons.user,
- longPressActive.user,
- )}
- disabled={!connected || !remotePinAuthenticated}
- aria-label="Emular botón user"
- aria-keyshortcuts={isModal ? "U" : undefined}
- title={isModal ? "Botón usuario (U; mantener para pulsación larga)" : "Botón user"}
- >
- <MonoBitmapIcon
- bitmap={Icon_UserBtn_bits}
- width={15}
- height={16}
- scale={2}
- color={longPressActive.user ? "#0f172a" : "#FFFFFF"}
- />
- </button>
- </LabeledLiveControl>
-
- <LabeledLiveControl title={isModal ? "BTN encoder · M" : "BTN encoder"}>
- <button
- type="button"
- onPointerDown={(event) => {
- event.currentTarget.setPointerCapture(event.pointerId);
- startAuxPress("encoder");
- }}
- onPointerUp={(event) => {
- releaseAuxPress("encoder");
- if (event.currentTarget.hasPointerCapture(event.pointerId)) {
- event.currentTarget.releasePointerCapture(event.pointerId);
- }
- }}
- onPointerCancel={(event) => {
- cancelAuxPress("encoder");
- if (event.currentTarget.hasPointerCapture(event.pointerId)) {
- event.currentTarget.releasePointerCapture(event.pointerId);
- }
- }}
- onLostPointerCapture={() => {
- if (auxPressStartRef.current.encoder !== null) cancelAuxPress("encoder");
- }}
- onMouseEnter={() => setHoverEncoderBtn(true)}
- onMouseLeave={() => setHoverEncoderBtn(false)}
- className="screen-live-button"
- style={getAccentButtonStyle(
- hoverEncoderBtn,
- pressedAuxButtons.encoder,
- longPressActive.encoder,
- )}
- disabled={!connected || !remotePinAuthenticated}
- aria-label="Emular botón encoder"
- aria-keyshortcuts={isModal ? "M" : undefined}
- title={isModal ? "Botón menú / encoder (M; mantener para pulsación larga)" : "Botón encoder"}
- >
- <MonoBitmapIcon
- bitmap={Icon_Encoder_bits}
- width={13}
- height={13}
- scale={2}
- color={longPressActive.encoder ? "#0f172a" : "#FFFFFF"}
- />
- </button>
- </LabeledLiveControl>
-
- <LabeledLiveControl title={isModal ? "Giro izq. · ↑" : "Giro izq."}>
- <button
- type="button"
- onClick={() => handleEncoderRotate("left")}
- onMouseEnter={() => setHoverRotateLeft(true)}
- onMouseLeave={() => setHoverRotateLeft(false)}
- className="screen-live-button"
- style={getAccentButtonStyle(
- hoverRotateLeft,
- pressedRotate === "left",
- )}
- disabled={!connected || !remotePinAuthenticated}
- aria-label="Emular giro encoder izquierda"
- aria-keyshortcuts={isModal ? "ArrowUp" : undefined}
- title={isModal ? "Girar encoder a la izquierda (↑)" : "Girar encoder a la izquierda"}
- >
- <TurnArrowIcon direction="left" />
- </button>
- </LabeledLiveControl>
-
- <LabeledLiveControl title={isModal ? "Giro der. · ↓" : "Giro der."}>
- <button
- type="button"
- onClick={() => handleEncoderRotate("right")}
- onMouseEnter={() => setHoverRotateRight(true)}
- onMouseLeave={() => setHoverRotateRight(false)}
- className="screen-live-button"
- style={getAccentButtonStyle(
- hoverRotateRight,
- pressedRotate === "right",
- )}
- disabled={!connected || !remotePinAuthenticated}
- aria-label="Emular giro encoder derecha"
- aria-keyshortcuts={isModal ? "ArrowDown" : undefined}
- title={isModal ? "Girar encoder a la derecha (↓)" : "Girar encoder a la derecha"}
- >
- <TurnArrowIcon direction="right" />
- </button>
- </LabeledLiveControl>
- </div>
- </ControlBlock>
- </div>
- </div>
- {isValidationScreen || screenHasMenuItems ? (
- <div
- className="screen-stream-preview-divider w-px self-stretch"
- />
- ) : null}
-
- {isValidationScreen ? (
- <div
- className="screen-stream-preview-side screen-validation-side-panel flex items-stretch gap-2"
- style={{
- height: `${previewHeight}px`,
- minHeight: `${previewHeight}px`,
- }}
- >
- <div
- className="flex flex-col justify-between rounded-xl border border-[var(--ui-ring)] bg-[var(--ui-bg-0)]/40 p-3"
- style={{
- height: `${previewHeight}px`,
- minHeight: `${previewHeight}px`,
- }}
- >
- <div className="flex flex-col gap-3">
- <p className="text-sm font-semibold text-[var(--ui-text)]">
- Pantalla de validación
- </p>
- <p className="text-xs text-[var(--ui-muted)]">
- Esta pantalla requiere ingreso de PIN.
- </p>
- <p className="text-[11px] font-medium uppercase tracking-[0.18em] text-cyan-200/80">
- {remotePinAuthenticated
- ? "Sesion remota autenticada en ESP"
- : "Sin sesion remota autenticada"}
- </p>
- </div>
-
- <button
- type="button"
- className="w-full rounded-md border px-3 py-2 text-sm font-semibold transition"
- style={getAccentButtonStyle(false, false)}
- onClick={() => setOpenPinValidationModal(true)}
- disabled={!connected || !remotePinAuthenticated}
- aria-label="Validar PIN"
- title="Validar PIN"
- >
- Validar PIN
- </button>
- </div>
- </div>
- ) : (
- screenHasMenuItems && (
- <div
- className="screen-stream-preview-side screen-menu-side-controls flex items-stretch gap-2"
- style={{
- height: `${previewHeight}px`,
- minHeight: `${previewHeight}px`,
- }}
- >
- <div
- className="screen-menu-item-selector flex flex-col items-center justify-between rounded-xl border border-[var(--ui-ring)] bg-[var(--ui-bg-0)]/40 p-2"
- style={{
- height: `${previewHeight}px`,
- minHeight: `${previewHeight}px`,
- }}
- >
- <button
- type="button"
- onClick={() => handleMenuItemClick(1)}
- onMouseEnter={() => setHoverMenuItem1(true)}
- onMouseLeave={() => setHoverMenuItem1(false)}
- className="flex h-10 w-10 items-center justify-center rounded-md border text-xs font-semibold transition-all duration-150 disabled:cursor-not-allowed disabled:opacity-40"
- style={getAccentButtonStyle(
- hoverMenuItem1,
- pressedMenuItem === 1,
- )}
- disabled={!connected || !remotePinAuthenticated || visibleButtonsCount < 1}
- aria-label="Seleccionar item visible 1"
- title="Seleccionar item visible 1"
- >
- 1
- </button>
-
- <button
- type="button"
- onClick={() => handleMenuItemClick(2)}
- onMouseEnter={() => setHoverMenuItem2(true)}
- onMouseLeave={() => setHoverMenuItem2(false)}
- className="flex h-10 w-10 items-center justify-center rounded-md border text-xs font-semibold transition-all duration-150 disabled:cursor-not-allowed disabled:opacity-40"
- style={getAccentButtonStyle(
- hoverMenuItem2,
- pressedMenuItem === 2,
- )}
- disabled={!connected || !remotePinAuthenticated || visibleButtonsCount < 2}
- aria-label="Seleccionar item visible 2"
- title="Seleccionar item visible 2"
- >
- 2
- </button>
-
- <button
- type="button"
- onClick={() => handleMenuItemClick(3)}
- onMouseEnter={() => setHoverMenuItem3(true)}
- onMouseLeave={() => setHoverMenuItem3(false)}
- className="flex h-10 w-10 items-center justify-center rounded-md border text-xs font-semibold transition-all duration-150 disabled:cursor-not-allowed disabled:opacity-40"
- style={getAccentButtonStyle(
- hoverMenuItem3,
- pressedMenuItem === 3,
- )}
- disabled={!connected || !remotePinAuthenticated || visibleButtonsCount < 3}
- aria-label="Seleccionar item visible 3"
- title="Seleccionar item visible 3"
- >
- 3
- </button>
- </div>
-
- <div
- className="flex flex-col items-center justify-between rounded-xl border border-[var(--ui-ring)] bg-[var(--ui-bg-0)]/40 p-2"
- style={{
- height: `${previewHeight}px`,
- minHeight: `${previewHeight}px`,
- }}
- >
- <button
- type="button"
- onClick={() => handleMenuScroll("up")}
- onMouseEnter={() => setHoverMenuUp(true)}
- onMouseLeave={() => setHoverMenuUp(false)}
- className="flex h-10 w-10 items-center justify-center rounded-md border transition-all duration-150 disabled:cursor-not-allowed disabled:opacity-40"
- style={getAccentButtonStyle(
- hoverMenuUp,
- pressedScrollDir === "up",
- )}
- aria-label="Scroll menu up"
- title="Subir página"
- disabled={!connected || !remotePinAuthenticated || currentPage <= 1}
- >
- <svg
- xmlns="http://www.w3.org/2000/svg"
- viewBox="0 0 24 24"
- fill="none"
- stroke="currentColor"
- strokeWidth="2"
- className="h-4 w-4"
- >
- <path d="M18 15l-6-6-6 6" />
- </svg>
- </button>
-
- <button
- type="button"
- onClick={() => handleMenuScroll("down")}
- onMouseEnter={() => setHoverMenuDown(true)}
- onMouseLeave={() => setHoverMenuDown(false)}
- className="flex h-10 w-10 items-center justify-center rounded-md border transition-all duration-150 disabled:cursor-not-allowed disabled:opacity-40"
- style={getAccentButtonStyle(
- hoverMenuDown,
- pressedScrollDir === "down",
- )}
- aria-label="Scroll menu down"
- title="Bajar página"
- disabled={!connected || !remotePinAuthenticated || currentPage >= totalPages}
- >
- <svg
- xmlns="http://www.w3.org/2000/svg"
- viewBox="0 0 24 24"
- fill="none"
- stroke="currentColor"
- strokeWidth="2"
- className="h-4 w-4"
- >
- <path d="M6 9l6 6 6-6" />
- </svg>
- </button>
- </div>
- </div>
- )
- )}
- </div>
- </div>
- </div>
-
- <div
- role="status"
- className={`mb-3 rounded-md border px-3 py-2 text-xs ${
- remoteCommandStatus.tone === "error"
- ? "border-rose-400/30 bg-rose-500/10 text-rose-200"
- : remoteCommandStatus.tone === "success"
- ? "border-emerald-400/30 bg-emerald-500/10 text-emerald-200"
- : "border-cyan-300/20 bg-cyan-400/5 text-[var(--ui-muted)]"
- }`}
- >
- {!connected ? "Sin conexión con el equipo." : !remotePinAuthenticated ? "Se requiere una sesión F4 para controlar el OLED." : !currentScreen ? "Esperando una pantalla de la F4." : remoteCommandStatus.message}
- </div>
-
- <div className="mb-4 flex w-full flex-row flex-wrap items-center justify-center gap-4">
- <button
- type="button"
- className="screen-stream-action-button w-fit border text-xs font-semibold transition disabled:cursor-not-allowed disabled:opacity-40"
- onClick={() => handleManualScreenSync()}
- aria-keyshortcuts={isModal ? "R" : undefined}
- title={isModal ? "Sincronizar pantalla (R)" : "Sincronizar pantalla"}
- disabled={!connected || !remotePinAuthenticated}
- onMouseEnter={() => setHoverSync(true)}
- onMouseLeave={() => setHoverSync(false)}
- style={actionButtonStyle(hoverSync)}
- >
- Sincronizar pantalla
- </button>
-
- <button
- type="button"
- className="screen-stream-action-button w-fit border text-xs font-semibold transition disabled:cursor-not-allowed disabled:opacity-40"
- onClick={() => {
- setOpenScreenDetails((value) => !value);
- }}
- style={actionButtonStyle(hoverSync2)}
- onMouseEnter={() => setHoverSync2(true)}
- onMouseLeave={() => setHoverSync2(false)}
- >
- <span>{openScreenDetails ? "Ocultar detalles" : "Mostrar detalles"}</span>
- <svg
- aria-hidden="true"
- viewBox="0 0 20 20"
- fill="none"
- className="size-4 transition-transform duration-200"
- style={{
- transform: openScreenDetails ? "rotate(180deg)" : "rotate(0deg)",
- color: "currentColor",
- }}
- >
- <path
- d="M6 8l4 4 4-4"
- stroke="currentColor"
- strokeWidth={1.8}
- strokeLinecap="round"
- strokeLinejoin="round"
- />
- </svg>
- </button>
- </div>
-
- {openScreenDetails && (
- <div className="flex flex-row gap-4">
- <div className="flex w-full flex-col items-center justify-center gap-3 rounded-xl border border-[var(--ui-ring)] bg-[var(--ui-bg-0)]/50 p-4">
- <div className="grid-cols-1 flex flex-wrap items-center justify-center gap-2 text-xs text-[var(--ui-muted)] md:grid-cols-3">
- <ScreenFact
- label="Codigo"
- value={currentScreen?.screenCodeHex ?? formatScreenCodeHex(0)}
- styles="app-dialog flex flex-row items-start gap-2 py-2 px-4 !w-fit rounded-md bg-[var(--ui-bg-1)]/50 border border-[var(--ui-ring)]"
- />
-
- <ScreenFact
- label="Origen"
- value={sourceLabel}
- styles="app-dialog flex flex-row items-start gap-2 py-2 px-4 !w-fit rounded-md bg-[var(--ui-bg-1)]/50 border border-[var(--ui-ring)]"
- />
-
- <ScreenFact
- label="Segmentos"
- value={
- currentScreen
- ? `menu ${currentScreen.menu} / submenu ${currentScreen.submenu} / page ${currentScreen.page}`
- : "sin datos"
- }
- styles="app-dialog flex flex-row items-start gap-2 py-2 px-4 !w-fit rounded-md bg-[var(--ui-bg-1)]/50 border border-[var(--ui-ring)]"
- />
-
- <ScreenFact
- label="Items"
- value={String(itemsCount)}
- styles="app-dialog flex flex-row items-start gap-2 py-2 px-4 !w-fit rounded-md bg-[var(--ui-bg-1)]/50 border border-[var(--ui-ring)]"
- />
-
- <ScreenFact
- label="Páginas menú"
- value={`${currentPage}/${totalPages}`}
- styles="app-dialog flex flex-row items-start gap-2 py-2 px-4 !w-fit rounded-md bg-[var(--ui-bg-1)]/50 border border-[var(--ui-ring)]"
- />
-
- <ScreenFact
- label="Seleccionado"
- value={
- selectedIndex !== null ? String(selectedIndex) : "sin dato"
- }
- styles="app-dialog flex flex-row items-start gap-2 py-2 px-4 !w-fit rounded-md bg-[var(--ui-bg-1)]/50 border border-[var(--ui-ring)]"
- />
-
- <ScreenFact
- label="Rango visible"
- value={
- screenHasMenuItems
- ? `${visibleStartIndex}-${visibleEndIndex}`
- : "sin menú"
- }
- styles="app-dialog flex flex-row items-start gap-2 py-2 px-4 !w-fit rounded-md bg-[var(--ui-bg-1)]/50 border border-[var(--ui-ring)]"
- />
-
- <ScreenFact
- label="Validación PIN"
- value={
- isValidationScreen ? `sí (${pinDigitsCount} dígitos)` : "no"
- }
- styles="app-dialog flex flex-row items-start gap-2 py-2 px-4 !w-fit rounded-md bg-[var(--ui-bg-1)]/50 border border-[var(--ui-ring)]"
- />
-
- <ScreenFact
- label="Payload 0x95"
- value={formatPayload(currentScreen?.payload)}
- styles="app-dialog flex flex-row items-start gap-2 py-2 px-4 !w-fit rounded-md bg-[var(--ui-bg-1)]/50 border border-[var(--ui-ring)]"
- />
-
- <ScreenFact
- label="Render"
- value={renderLabel}
- wide
- styles="app-dialog flex flex-row items-start gap-2 py-2 px-4 !w-fit rounded-md bg-[var(--ui-bg-1)]/50 border border-[var(--ui-ring)]"
- />
-
- <ScreenFact
- label="Variante"
- value={frame ? "framebuffer" : mirror.state}
- wide
- styles="app-dialog flex flex-row items-start gap-2 py-2 px-4 !w-fit rounded-md bg-[var(--ui-bg-1)]/50 border border-[var(--ui-ring)]"
- />
- </div>
- </div>
- </div>
- )}
-
- {canUseSavedScreens ? (
- <section className="mt-4 flex flex-col gap-4 rounded-xl border border-[var(--ui-ring)] bg-[var(--ui-bg-0)]/45 p-4">
- <div className="flex flex-wrap items-center justify-between gap-3">
- <div>
- <div className="text-[11px] font-semibold uppercase tracking-[0.18em] text-[var(--ui-muted)]">
- Pantallas guardadas
- </div>
- <p className="mt-1 text-sm text-[var(--ui-muted)]">
- Disponibles porque la F4 esta en TEST y OLED Canvas esta activo.
- </p>
- </div>
-
- <button
- type="button"
- onClick={() => setSavedScreensOpen((current) => !current)}
- aria-expanded={savedScreensOpen}
- className="oled-saved-toggle flex items-center gap-2 rounded-full px-4 py-2 text-sm font-semibold"
- >
- <span>Pantallas guardadas ({savedScreens.length})</span>
- <svg
- aria-hidden="true"
- viewBox="0 0 20 20"
- fill="none"
- className="h-4 w-4 transition-transform duration-200"
- style={{
- transform: savedScreensOpen ? "rotate(180deg)" : "rotate(0deg)",
- }}
- >
- <path
- d="M6 8l4 4 4-4"
- stroke="currentColor"
- strokeWidth={1.8}
- strokeLinecap="round"
- strokeLinejoin="round"
- />
- </svg>
- </button>
- </div>
-
- {savedScreensOpen ? (
- savedScreens.length > 0 ? (
- <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
- {savedScreens.map((screen) => (
- <article
- key={screen.id}
- className="rounded-lg border border-[var(--ui-ring)] bg-[var(--ui-panel)] p-3"
- >
- <div className="mb-3 flex items-start justify-between gap-3">
- <div>
- <h3 className="text-sm font-bold text-[var(--ui-text)]">
- {screen.title}
- </h3>
- <p className="text-xs text-[var(--ui-muted)]">
- {new Date(screen.updatedAt).toLocaleString("es-AR")}
- </p>
- </div>
-
- <button
- type="button"
- onClick={() => void sendSavedScreen(screen.id)}
- disabled={oledCanvasTransfer.active}
- className="oled-saved-action rounded-lg px-3 py-1.5 text-xs font-semibold disabled:cursor-not-allowed disabled:opacity-45"
- >
- Mandar
- </button>
- </div>
-
- <div className="rounded-lg border border-[var(--ui-ring)] bg-[var(--ui-panel-strong)] p-2">
- <OledCommandPreview
- commands={screen.commands}
- className="mx-auto max-w-[220px]"
- />
- </div>
- </article>
- ))}
- </div>
- ) : (
- <div className="rounded-lg border border-dashed border-[var(--ui-ring)] bg-[var(--ui-panel)] px-4 py-5 text-sm text-[var(--ui-muted)]">
- Todavia no hay pantallas guardadas para mostrar en el visor.
- </div>
- )
- ) : null}
- </section>
- ) : null}
-
- <PinScreenModal
- isOpen={openPinValidationModal}
- onClose={() => {
- setOpenPinValidationModal(false);
- }}
- title="Validar PIN"
- subtitle="Ingresa el PIN; F4 valida PIN y screenCode en una unica respuesta."
- kicker="Validación"
- submitLabel="Validar PIN"
- digitsCount={currentScreen?.pinDigitsCount ?? 4}
- canClose={true}
- onSubmit={handleValidatePin}
- successAction={() => {
- setOpenPinValidationModal(false);
- requestCurrentScreen();
- requestCarMode();
- }}
- idleMessage="Ingresá el PIN para continuar."
- errorMessage="No se pudo validar el PIN remoto."
- loadingMessage="Validando con ESP y esperando screen.changed..."
- />
- </div>
- );
+  const { connected, hello, request } = useWebSocket();
+  const { isOpen } = useScreenStreamModal();
+  const { remotePinAuthenticated, validatePin } = useUser();
+  const { currentScreen, requestCurrentScreen } = useScreen();
+  const { rawMode, requestCarMode } = useCarMode();
+  const { savedScreens } = useSavedOledScreens();
+  const transfer = useOledCanvasTransfer();
+  const [refreshMode, setRefreshMode] = useState(initialMode);
+  const [lastInput, setLastInput] = useState("—");
+  const [notice, setNotice] = useState<Notice | null>(null);
+  const [showDetails, setShowDetails] = useState(false);
+  const [showPin, setShowPin] = useState(false);
+  const [pressed, setPressed] = useState<{ kind: Button; long: boolean } | null>(null);
+  const [pending, setPending] = useState(false);
+  const inAction = useRef(false);
+  const press = useRef<Press | null>(null);
+  const afterAction = useRef<number | undefined>(undefined);
+
+  const privateScreen = isLocalOledScreen(currentScreen?.screenCode, currentScreen?.source);
+  const supported = hello?.features?.oledMirror === true;
+  const visible = mirrorActive && (!isModal || isOpen);
+  const enabled = visible && connected && remotePinAuthenticated && supported && !privateScreen;
+  const readPart = useCallback((part: number, generation: number) =>
+    request(ESP_COMMANDS.READ_OLED_FRAME, { part, generation }, { timeoutMs: 1250 }), [request]);
+  const target = readOledTarget(currentScreen && { ...currentScreen.rawData, screenCode: currentScreen.screenCode });
+  const { capture, status, refresh } = useLiveOledCapture(enabled, refreshMode, target, readPart);
+  const stale = !!capture && (capture.target?.view !== target?.view || status === "error" || status === "waiting");
+  const selectionChanged = !!capture?.target && !!target && capture.target.view === target.view &&
+    !sameOledInputTarget(capture.target, target);
+  const controlsReady = !!capture?.target && !stale && !pending;
+  const latest = useRef({ enabled, target });
+  useLayoutEffect(() => { latest.current = { enabled, target }; });
+
+  const canSendSaved = rawMode === 2 && currentScreen?.screenCode === OLED_CANVAS_SCREEN_CODE && remotePinAuthenticated;
+  const shownTarget = capture?.target;
+  const count = Math.min(3, Math.max(0, shownTarget?.visibleCount ?? 0));
+  const first = shownTarget?.firstVisible ?? 0;
+  const selection = shownTarget?.selection;
+
+  const cancelPress = (kind?: Button) => {
+    if (!press.current || (kind && press.current.kind !== kind)) return;
+    window.clearTimeout(press.current.timer);
+    press.current = null;
+    setPressed(null);
+  };
+
+  useEffect(() => {
+    if (!enabled) cancelPress();
+  }, [enabled]);
+  useEffect(() => () => {
+    window.clearTimeout(press.current?.timer);
+    window.clearTimeout(afterAction.current);
+  }, []);
+
+  function changeMode(value: string) {
+    const mode = value === "change" ? "change" : "periodic";
+    setRefreshMode(mode);
+    try { localStorage.setItem(refreshKey, mode); } catch { /* la sesión conserva el valor */ }
+  }
+
+  function refreshScreen() {
+    requestCurrentScreen();
+    requestCarMode();
+    refresh();
+  }
+
+  async function sendInput(
+    input: Input, expected = capture?.target,
+    args: Record<string, unknown> = {}, trailing?: number, suffix = "",
+  ) {
+    if (!expected || !latest.current.enabled || inAction.current) return;
+    inAction.current = true;
+    setPending(true);
+    setNotice(null);
+    const label = actionNames[input] + suffix;
+    try {
+      const actual = readOledTarget(await request(SCREEN_GET_CURRENT_COMMAND, {}, { timeoutMs: 1_500 }));
+      if (!latest.current.enabled) return;
+      const lastReport = latest.current.target;
+      if (!sameOledInputTarget(expected, actual) || !sameOledInputTarget(expected, lastReport)) {
+        setNotice({ tone: "warning", text: "Cambió la pantalla o la selección. Revisá la captura y repetí la entrada." });
+        refreshScreen();
+        return;
+      }
+      const typed = getStmRemoteCommandMode() === STM_REMOTE_COMMAND_MODE.JSON;
+      setLastInput(label);
+      await request(typed ? STM_REMOTE_INPUT_COMMANDS[input] : STM_LEGACY_REMOTE_COMMANDS[input],
+        typed ? { screenCode: expected.screenCode, ...args } : { payload: legacyPayload(expected.screenCode, trailing) },
+        { timeoutMs: 3500 });
+      if (!latest.current.enabled) return;
+      setNotice({ tone: "success", text: "F4 confirmó la entrada." });
+      window.clearTimeout(afterAction.current);
+      afterAction.current = window.setTimeout(refreshScreen, 120);
+    } catch (error) {
+      if (!latest.current.enabled) return;
+      const feedback = getStmRemoteActionFeedback(error, label);
+      setNotice({ tone: "error", text: feedback.message });
+      if (feedback.refreshScreen) refreshScreen();
+    } finally {
+      inAction.current = false;
+      setPending(false);
+    }
+  }
+
+  function startPress(kind: Button) {
+    const observed = capture?.target;
+    if (!controlsReady || press.current || !observed) return;
+    setPressed({ kind, long: false });
+    press.current = {
+      kind, started: performance.now(), target: observed,
+      timer: window.setTimeout(() => setPressed({ kind, long: true }), holdMs),
+    };
+  }
+
+  function sendButton(kind: Button, observed = capture?.target, long = false) {
+    void sendInput(kind === "encoder" ? "ENCODER_BUTTON" : "USER_BUTTON",
+      observed, { pressKind: long ? "long" : "short" }, long ? 1 : 0,
+      long ? " · largo" : " · corto");
+  }
+
+  function releasePress(kind: Button) {
+    const held = press.current;
+    if (held?.kind !== kind) return;
+    cancelPress(kind);
+    sendButton(kind, held.target, performance.now() - held.started >= holdMs);
+  }
+
+  function rotate(direction: "left" | "right") {
+    if (controlsReady) void sendInput(direction === "left" ? "ROTATE_LEFT" : "ROTATE_RIGHT");
+  }
+
+  useLayoutEffect(() => {
+    if (!keyboardActionsRef) return;
+    keyboardActionsRef.current = {
+      active: visible && !showPin,
+      onRotate: rotate, onRefresh: refreshScreen,
+      onPressStart: startPress, onPressRelease: releasePress, onPressCancel: cancelPress,
+    };
+  });
+
+  useLayoutEffect(() => () => {
+    if (keyboardActionsRef) keyboardActionsRef.current = null;
+  }, [keyboardActionsRef]);
+
+  async function sendSaved(id: string) {
+    const saved = savedScreens.find(item => item.id === id);
+    if (!saved || !canSendSaved) return;
+    try {
+      await transfer.send(rasterizeOledDocument(saved.document));
+      setNotice({ tone: "success", text: "F4 confirmó la pantalla guardada." });
+    } catch (error) {
+      setNotice({ tone: "error", text: error instanceof Error ? error.message : "No se pudo enviar la pantalla guardada." });
+    }
+  }
+
+  function inputButton(kind: Button, label: string, shortcut: string) {
+    return <button type="button" className="oled-live-round" data-oled-physical
+      data-press={pressed?.kind === kind ? pressed.long ? "long" : "held" : undefined}
+      aria-label={label} aria-keyshortcuts={isModal ? shortcut : undefined} title={label}
+      disabled={!controlsReady}
+      onPointerDown={event => {
+        if (event.button !== 0 || !event.isPrimary) return;
+        event.currentTarget.setPointerCapture(event.pointerId);
+        startPress(kind);
+      }}
+      onPointerUp={() => releasePress(kind)}
+      onPointerCancel={() => cancelPress(kind)}
+      onLostPointerCapture={() => cancelPress(kind)}
+      onClick={event => { if (event.detail === 0 && controlsReady) sendButton(kind); }}>
+      <LiveIcon asset={kind === "encoder" ? "Icon_Encoder_bits" : "Icon_UserBtn_bits"} />
+    </button>;
+  }
+
+  const blocked: Notice | null = !connected ? { tone: "warning", text: "Sin conexión con el equipo." }
+    : !remotePinAuthenticated ? { tone: "warning", text: "Se requiere una sesión F4." }
+    : !supported ? { tone: "warning", text: "El puente no ofrece captura OLED." }
+    : privateScreen || status === "private" ? { tone: "info", text: "Pantalla privada. Se muestra en el equipo." }
+    : status === "error" ? { tone: "error", text: "No se pudo actualizar la captura de F4." }
+    : null;
+  const shownNotice = blocked ?? notice ?? (pending
+    ? { tone: "info", text: "Comprobando la pantalla para enviar la entrada…" }
+    : stale ? { tone: "warning", text: "La última captura sigue visible mientras se sincroniza." }
+    : selectionChanged ? { tone: "info", text: "La selección cambió en F4. Actualizá antes de operar." }
+    : null);
+  const badge = blocked ? "Sin captura activa" : stale || selectionChanged ? "Captura anterior"
+    : status === "reading" ? "Actualizando" : capture ? "Captura F4" : "Esperando captura";
+  const captureTitle = capture ? "Última captura a las " + new Date(capture.time).toLocaleTimeString("es-AR") : "Aún no hay captura";
+  const screenTitle = currentScreen?.title ?? "OLED de F4";
+
+  return <section className="oled-live" aria-label="Banco OLED">
+    <div className="oled-live-toolbar">
+      <span className="oled-live-last" title={lastInput}>Última entrada <strong>{lastInput}</strong></span>
+      <div className="oled-live-tools">
+        <button type="button" className="oled-live-action" onClick={refreshScreen}
+          disabled={!enabled} title="Actualizar pantalla" aria-keyshortcuts={isModal ? "R" : undefined}>
+          <span aria-hidden="true" className="oled-live-refresh-icon" data-reading={status === "reading"}>↻</span>
+          Actualizar
+        </button>
+        <button type="button" className="oled-live-action" aria-expanded={showDetails}
+          onClick={() => setShowDetails(value => !value)}>Información</button>
+      </div>
+    </div>
+
+    <div className="oled-live-status">
+      <span className="oled-live-badge" data-state={blocked || stale ? "muted" : capture ? "ready" : "idle"} title={captureTitle}>
+        <span aria-hidden="true" />{badge}
+      </span>
+      <div className="oled-live-refresh-modes" data-oled-own-keys>
+        <SegmentedControl label="Modo de actualización OLED" value={refreshMode} options={refreshOptions} onChange={changeMode} />
+      </div>
+    </div>
+
+    <p className="oled-live-notice" data-tone={shownNotice?.tone ?? "empty"} role="status" aria-live="polite"
+      title={shownNotice?.text}>{shownNotice?.text}</p>
+
+    <div className="oled-live-body">
+      <div className="oled-live-display-group">
+        <div className="oled-live-display" data-stale={stale || selectionChanged || undefined} aria-busy={status === "reading"}>
+          {capture ? <OledMirrorCanvas pixels={capture.frame.pixels} /> : <p>Sin captura</p>}
+        </div>
+        <div className="oled-live-inputs" aria-label="Controles físicos">
+          <div>
+            <button type="button" className="oled-live-round" data-oled-physical aria-label="Girar a la izquierda"
+              aria-keyshortcuts={isModal ? "ArrowLeft ArrowUp" : undefined}
+              title="Girar a la izquierda" disabled={!controlsReady} onClick={() => rotate("left")}><span aria-hidden="true">↶</span></button>
+            <button type="button" className="oled-live-round" data-oled-physical aria-label="Girar a la derecha"
+              aria-keyshortcuts={isModal ? "ArrowRight ArrowDown" : undefined}
+              title="Girar a la derecha" disabled={!controlsReady} onClick={() => rotate("right")}><span aria-hidden="true">↷</span></button>
+          </div>
+          <div>
+            {inputButton("user", "Botón de usuario", "U")}
+            {inputButton("encoder", "Pulsar encoder", "M")}
+          </div>
+        </div>
+      </div>
+
+      <aside className="oled-live-side" aria-label="Menú de la pantalla">
+        <div className="oled-live-side-title">Filas visibles</div>
+        <div className="oled-live-rows">
+          {([1, 2, 3] as const).map(item => <button key={item} type="button" className="oled-live-action"
+            disabled={!controlsReady || item > count}
+            data-selected={item <= count && first + item - 1 === selection || undefined}
+            onClick={() => void sendInput("MENU_ITEM_CLICK", capture?.target, { item }, item, " " + item)}>{item}</button>)}
+        </div>
+        <div className="oled-live-rows" aria-label="Páginas del menú">
+          <button type="button" className="oled-live-action" aria-label="Página anterior"
+            disabled={!controlsReady || first <= 0}
+            onClick={() => void sendInput("REQUEST_SCREEN_PAGE", capture?.target, { direction: "up" }, 0)}>↑</button>
+          <button type="button" className="oled-live-action" aria-label="Página siguiente"
+            disabled={!controlsReady || first + count >= (shownTarget?.itemCount ?? 0)}
+            onClick={() => void sendInput("REQUEST_SCREEN_PAGE", capture?.target, { direction: "down" }, 1)}>↓</button>
+        </div>
+        {currentScreen?.isValidationScreen && <button type="button" className="oled-live-action oled-live-pin"
+          onClick={() => setShowPin(true)}>Validar PIN</button>}
+      </aside>
+
+      {showDetails && <div className="oled-live-details" aria-label="Información de captura">
+        <strong title={screenTitle}>{screenTitle}</strong>
+        <span>{capture ? formatScreenCodeHex(capture.frame.screenCode) : "Sin framebuffer"}</span>
+        <span>{captureTitle}</span>
+        <span>{selection === undefined ? "Sin selección de menú" : "Selección " + (selection + 1)}</span>
+      </div>}
+    </div>
+
+    <footer className="oled-live-caption">
+      <span title={screenTitle}>{screenTitle}</span>
+      <span title={captureTitle}>{capture ? formatScreenCodeHex(capture.frame.screenCode) : "128 × 64"}</span>
+    </footer>
+    <dl className="oled-live-legend">
+      <Legend icon="↶ ↷" label="Girar" keys={isModal ? "← →" : undefined}>Mover la selección</Legend>
+      <Legend icon={<LiveIcon asset="Icon_UserBtn_bits" />} label="Usuario" keys={isModal ? "U" : undefined}>Menú o volver</Legend>
+      <Legend icon={<LiveIcon asset="Icon_Encoder_bits" />} label="Encoder" keys={isModal ? "M" : undefined}>Confirmar o mantener 300 ms</Legend>
+    </dl>
+
+    {canSendSaved && <details className="oled-live-saved">
+      <summary>Pantallas guardadas ({savedScreens.length})</summary>
+      {savedScreens.map(saved => <div key={saved.id}>
+        <OledCommandPreview commands={saved.commands} />
+        <button className="oled-live-action" type="button" disabled={transfer.active} onClick={() => void sendSaved(saved.id)}>
+          Enviar {saved.title}
+        </button>
+      </div>)}
+    </details>}
+
+    <PinScreenModal isOpen={showPin} onClose={() => setShowPin(false)}
+      title="Validar PIN" subtitle="Ingresá el PIN de la F4." kicker="Validación" submitLabel="Validar PIN"
+      digitsCount={currentScreen?.pinDigitsCount || 4} canClose
+      onSubmit={pin => currentScreen ? validatePin(pin, currentScreen.screenCode)
+        : Promise.resolve({ ok: false, reason: "unknown", message: "No hay pantalla F4 activa." })}
+      successAction={() => { setShowPin(false); refreshScreen(); }}
+      idleMessage="Ingresá el PIN para continuar." errorMessage="No se pudo validar el PIN."
+      loadingMessage="Esperando confirmación de la F4…" />
+  </section>;
 }
 
-function normalizeStmCommandOptions(
- payloadOrOptionsOrDescription:
- | number[]
- | {
- payload?: number[];
- jsonCommand?: string;
- jsonParams?: Record<string, unknown>;
- }
- | string,
- descriptionOrOptions?:
- | string
- | {
- payload?: number[];
- jsonCommand?: string;
- jsonParams?: Record<string, unknown>;
- },
-) {
- if (Array.isArray(payloadOrOptionsOrDescription)) {
- return {
- ...(isStmCommandOptions(descriptionOrOptions) ? descriptionOrOptions : {}),
- payload: payloadOrOptionsOrDescription,
- };
- }
-
- if (isStmCommandOptions(payloadOrOptionsOrDescription)) {
- return payloadOrOptionsOrDescription;
- }
-
- if (isStmCommandOptions(descriptionOrOptions)) {
- return descriptionOrOptions;
- }
-
- return {};
+function Legend({ icon, label, keys, children }: { icon: ReactNode; label: string; keys?: string; children: ReactNode }) {
+  return <div>
+    <dt><span aria-hidden="true">{icon}</span>{label}{keys && <kbd>{keys}</kbd>}</dt>
+    <dd>{children}</dd>
+  </div>;
 }
 
-function isStmCommandOptions(
- value: unknown,
-): value is {
- payload?: number[];
- jsonCommand?: string;
- jsonParams?: Record<string, unknown>;
-} {
- return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
-function isMenuControlScreenCode(screenCode: number | undefined): boolean {
- return (
- screenCode === SCREEN_CODE_CORE_MAIN_MENU ||
- screenCode === SCREEN_CODE_CONNECTIVITY_WIFI_MENU ||
- screenCode === SCREEN_CODE_CONNECTIVITY_WIFI_RESULTS ||
- screenCode === SCREEN_CODE_CONNECTIVITY_ESP_MENU ||
- screenCode === SCREEN_CODE_SENSORS_DISPLAY_MENU ||
- screenCode === SCREEN_CODE_SENSORS_MENU ||
- screenCode === SCREEN_CODE_SETTINGS_MENU ||
- screenCode === 0x030600 ||
- screenCode === 0x050500 ||
- screenCode === 0x050419
- );
-}
-
-function ControlBlock({
- title,
- children,
-}: {
- title: string;
- children: React.ReactNode;
-}) {
- return (
- <div className="screen-live-control-block">
- <span className="screen-live-control-block__title">
- {title}
- </span>
- {children}
- </div>
- );
-}
-
-function LabeledLiveControl({
- title,
- children,
-}: {
- title: string;
- children: React.ReactNode;
-}) {
- return (
- <div className="screen-live-labeled-control">
- <span className="screen-live-control-block__title">{title}</span>
- {children}
- </div>
- );
-}
-
-function MonoBitmapIcon({
- bitmap,
- width,
- height,
- scale = 2,
- color,
-}: {
- bitmap: Uint8Array;
- width: number;
- height: number;
- scale?: number;
- color: string;
-}) {
- const canvasRef = useRef<HTMLCanvasElement | null>(null);
-
- useEffect(() => {
- const canvas = canvasRef.current;
- if (!canvas) return;
-
- const ctx = canvas.getContext("2d");
- if (!ctx) return;
-
- const bytesPerRow = Math.ceil(width / 8);
-
- canvas.width = width * scale;
- canvas.height = height * scale;
-
- ctx.clearRect(0, 0, canvas.width, canvas.height);
- ctx.fillStyle = color;
-
- for (let y = 0; y < height; y += 1) {
- for (let x = 0; x < width; x += 1) {
- const byte = bitmap[y * bytesPerRow + (x >> 3)] ?? 0;
- const bit = 1 << (x & 7);
-
- if (byte & bit) {
- ctx.fillRect(x * scale, y * scale, scale, scale);
- }
- }
- }
- }, [bitmap, color, height, scale, width]);
-
- return (
- <canvas
- ref={canvasRef}
- width={width * scale}
- height={height * scale}
- className="block"
- aria-hidden="true"
- />
- );
-}
-
-function TurnArrowIcon({ direction }: { direction: "left" | "right" }) {
- if (direction === "left") {
- return (
- <svg
- xmlns="http://www.w3.org/2000/svg"
- viewBox="0 0 24 24"
- fill="none"
- stroke="currentColor"
- strokeWidth="2"
- strokeLinecap="round"
- strokeLinejoin="round"
- className="h-4 w-4"
- >
- <path d="M9 7H5v4" />
- <path d="M5 11a7 7 0 1 0 2-4.9L5 7" />
- </svg>
- );
- }
-
- return (
- <svg
- xmlns="http://www.w3.org/2000/svg"
- viewBox="0 0 24 24"
- fill="none"
- stroke="currentColor"
- strokeWidth="2"
- strokeLinecap="round"
- strokeLinejoin="round"
- className="h-4 w-4"
- >
- <path d="M15 7h4v4" />
- <path d="M19 11a7 7 0 1 1-2-4.9L19 7" />
- </svg>
- );
-}
-
-function PillWithTooltip({
- label,
- tooltip,
- tone,
-}: {
- label: string;
- tooltip: string;
- tone: "cyan" | "emerald";
-}) {
- const baseClass =
- "relative rounded-md px-2 py-1 text-xs font-bold uppercase ring-1";
- const toneClass =
- tone === "cyan"
- ? "bg-cyan-500/15 text-cyan-100 ring-cyan-300/20"
- : "bg-emerald-500/15 text-emerald-100 ring-emerald-300/20";
-
- return (
- <div className="group relative">
- <span className={`${baseClass} ${toneClass} cursor-default`}>
- {label}
- </span>
-
- <div className="pointer-events-none absolute left-1/2 top-full z-20 mt-2 hidden -translate-x-1/2 whitespace-nowrap rounded-md border border-cyan-300/20 bg-[var(--ui-bg-0)] px-3 py-2 text-[11px] normal-case text-[var(--ui-muted)] shadow-lg group-hover:block">
- {tooltip}
- </div>
- </div>
- );
-}
-
-function ScreenFact({
- label,
- value,
- wide = false,
- styles = "",
-}: {
- label: string;
- value: string;
- wide?: boolean;
- styles?: string;
-}) {
- return (
- <div className={`${wide ? "sm:col-span-2" : ""} ${styles}`}>
- <span className="block font-semibold uppercase text-[var(--ui-subtle)]">
- {label}
- </span>
- <span className="break-words font-mono text-[var(--ui-text)]">{value}</span>
- </div>
- );
-}
-
-function formatPayload(payload: number[] | undefined) {
- return payload?.length
- ? payload
- .map((byte) => byte.toString(16).toUpperCase().padStart(2, "0"))
- .join(" ")
- : "sin payload";
-}
-
-function readFiniteNumber(value: unknown): number | null {
- return typeof value === "number" && Number.isFinite(value) ? value : null;
-}
-
-function formatRemainingSeconds(remainingMs: number | null): string {
- if (remainingMs === null) return "activa";
- return `${Math.max(0, remainingMs / 1000).toFixed(1)} s`;
+function LiveIcon({ asset }: { asset: string }) {
+  const icon = getOledBitmapAsset(asset);
+  const width = asset === "Icon_Encoder_bits" ? 13 : 15;
+  const height = asset === "Icon_Encoder_bits" ? 13 : 16;
+  const ref = useRef<HTMLCanvasElement>(null);
+  useLayoutEffect(() => {
+    const ctx = ref.current?.getContext("2d");
+    if (!ctx || !icon) return;
+    ctx.clearRect(0, 0, width, height);
+    ctx.fillStyle = "#fff";
+    const row = Math.ceil(width / 8);
+    for (let y = 0; y < height; y++) {
+      for (let x = 0; x < width; x++) {
+        if ((icon.bytes[y * row + (x >> 3)] ?? 0) & (1 << (x & 7))) ctx.fillRect(x, y, 1, 1);
+      }
+    }
+  }, [height, icon, width]);
+  return <canvas className="oled-live-icon" ref={ref} width={width} height={height} aria-hidden="true" />;
 }

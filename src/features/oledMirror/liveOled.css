@@ -1,0 +1,240 @@
+.oled-live-dialog {
+  width: min(49rem, 96vw);
+  height: min(46rem, calc(100dvh - 2rem));
+  max-height: calc(100dvh - 2rem);
+}
+.oled-live-dialog .app-dialog__content {
+  overflow-y: auto;
+  scrollbar-gutter: stable;
+  overflow-anchor: none;
+}
+.oled-live-heading { margin: 0 3.25rem 1rem 0; color: var(--ui-text); font-size: 1.45rem; font-weight: 800; }
+.oled-live {
+  container: live-oled / inline-size;
+  display: grid;
+  width: 100%;
+  min-width: 0;
+  gap: .7rem;
+  overflow-anchor: none;
+  color: var(--ui-text);
+}
+.oled-live-toolbar, .oled-live-status, .oled-live-caption {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: .55rem;
+  min-width: 0;
+}
+.oled-live-toolbar, .oled-live-status { min-height: 3.15rem; }
+.oled-live-tools { display: flex; gap: .45rem; flex: none; }
+.oled-live-last {
+  min-width: 0;
+  color: var(--ui-muted);
+  font-size: .78rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.oled-live-last strong { color: var(--ui-text); margin-inline-start: .25rem; }
+.oled-live-action {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  gap: .35rem;
+  min-height: 2.75rem;
+  min-width: 2.75rem;
+  padding: .35rem .65rem;
+  border: 1px solid var(--ui-ring);
+  border-radius: var(--ui-radius);
+  background: var(--ui-panel);
+  color: var(--ui-text);
+  font-size: .78rem;
+  font-weight: 650;
+  white-space: nowrap;
+  touch-action: manipulation;
+}
+.oled-live-action[aria-expanded="true"], .oled-live-action[data-selected] {
+  border-color: var(--ui-ring-strong);
+  background: var(--ui-accent-wash);
+  color: var(--ui-accent);
+}
+.oled-live-action:disabled { opacity: .42; }
+.oled-live-action:focus-visible, .oled-live-round:focus-visible { outline: 2px solid var(--ui-ring-strong); outline-offset: 2px; }
+.oled-live-refresh-icon { display: inline-block; font-size: 1rem; line-height: 1; }
+.oled-live-refresh-icon[data-reading="true"] { animation: oled-live-spin .85s linear infinite; }
+@keyframes oled-live-spin { to { transform: rotate(1turn); } }
+.oled-live-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: .42rem;
+  width: 9.4rem;
+  min-width: 0;
+  min-height: 2rem;
+  padding: .25rem .5rem;
+  border: 1px solid var(--ui-ring);
+  border-radius: 999px;
+  color: var(--ui-muted);
+  font-size: .74rem;
+  font-weight: 650;
+  white-space: nowrap;
+}
+.oled-live-badge > span { flex: none; width: .38rem; height: .38rem; border-radius: 50%; background: currentColor; }
+.oled-live-badge[data-state="ready"] { color: var(--ui-accent); }
+.oled-live-refresh-modes .shared-segmented-control { flex-wrap: nowrap; }
+.oled-live-refresh-modes button { white-space: nowrap; }
+.oled-live-notice {
+  margin: 0;
+  padding: .3rem .55rem;
+  height: 2.75rem;
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  color: var(--ui-muted);
+  line-height: 1.07rem;
+  font-size: .8rem;
+  border-inline-start: 2px solid transparent;
+  border-radius: 2px;
+}
+.oled-live-notice[data-tone="error"], .oled-live-notice[data-tone="warning"] { border-color: var(--ui-danger, #f87171); background: var(--ui-panel); }
+.oled-live-notice[data-tone="info"], .oled-live-notice[data-tone="success"] { border-color: var(--ui-accent); background: var(--ui-panel); }
+.oled-live-body {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 9.25rem;
+  gap: .85rem;
+  align-items: start;
+}
+.oled-live-display-group { display: grid; gap: .55rem; min-width: 0; }
+.oled-live-display {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-width: min(128px, 100%);
+  aspect-ratio: 2;
+  border-radius: var(--ui-radius);
+  background: #000;
+  outline: 1px solid var(--ui-ring);
+  overflow: hidden;
+}
+.oled-live-display[data-stale] { outline-style: dashed; }
+.oled-live-display > canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  border-radius: 0;
+}
+.oled-live-display > p { margin: 0; color: #d0d5df; font-size: .9rem; }
+.oled-live-inputs, .oled-live-inputs > div { display: flex; align-items: center; gap: .65rem; }
+.oled-live-inputs { justify-content: space-between; }
+.oled-live-round {
+  position: relative;
+  display: grid;
+  place-items: center;
+  flex: none;
+  inline-size: 3.1rem;
+  block-size: 3.1rem;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--ui-ring);
+  border-radius: 50%;
+  color: var(--ui-text);
+  background: var(--ui-panel);
+  touch-action: none;
+  user-select: none;
+  font-size: 1.35rem;
+  transition: transform 100ms cubic-bezier(.23, 1, .32, 1), background-color 120ms ease-out, color 120ms ease-out;
+}
+.oled-live-round:disabled { opacity: .45; }
+.oled-live-round:active:not(:disabled), .oled-live-round[data-press] { transform: scale(.94); background: var(--ui-accent-wash); color: var(--ui-accent); }
+.oled-live-round[data-press="long"] { background: #7c4314; color: #fff2df; border-color: #eaa553; }
+.oled-live-round[data-press]::after {
+  content: "";
+  position: absolute;
+  bottom: 0;
+  height: .24rem;
+  width: 100%;
+  background: currentColor;
+  transform-origin: left;
+}
+.oled-live-round[data-press="held"]::after { animation: oled-live-hold 300ms linear both; }
+@keyframes oled-live-hold { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+.oled-live-icon { width: 1.1rem; height: 1.1rem; image-rendering: pixelated; }
+:root[data-theme="light"] .oled-live-round:not([data-press="long"]) .oled-live-icon,
+:root[data-theme="light"] .oled-live-legend .oled-live-icon { filter: invert(1); }
+.oled-live-side {
+  position: relative;
+  display: grid;
+  gap: .45rem;
+  padding: .55rem;
+  border: 1px solid var(--ui-ring);
+  border-radius: var(--ui-radius);
+  background: var(--ui-panel);
+}
+.oled-live-side-title { color: var(--ui-muted); font-size: .75rem; font-weight: 650; }
+.oled-live-rows { display: flex; gap: .25rem; }
+.oled-live-rows > button { flex: 1; min-width: 0; padding-inline: .2rem; }
+.oled-live-pin { position: absolute; inset-inline: .55rem; bottom: .55rem; }
+.oled-live-details {
+  position: absolute;
+  inset: .6rem .6rem auto auto;
+  z-index: 1;
+  display: grid;
+  gap: .32rem;
+  width: min(12rem, calc(100% - 1.2rem));
+  padding: .75rem;
+  border: 1px solid var(--ui-ring-strong);
+  border-radius: var(--ui-radius);
+  background: var(--ui-panel-strong);
+  box-shadow: 0 .4rem 1.25rem #0004;
+  color: var(--ui-muted);
+  font-size: .78rem;
+  animation: oled-live-reveal 130ms cubic-bezier(.23, 1, .32, 1) both;
+}
+.oled-live-details > strong { color: var(--ui-text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@keyframes oled-live-reveal { from { opacity: 0; transform: translateY(-3px); } to { opacity: 1; transform: none; } }
+.oled-live-caption { min-height: 1.3rem; color: var(--ui-muted); font-size: .76rem; font-variant-numeric: tabular-nums; }
+.oled-live-caption > span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.oled-live-caption > span:last-child { flex: none; }
+.oled-live-legend { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .5rem; margin: 0; color: var(--ui-muted); font-size: .76rem; }
+.oled-live-legend > div { min-width: 0; display: grid; gap: .18rem; padding: .35rem .5rem; border-radius: var(--ui-radius); background: var(--ui-panel); }
+.oled-live-legend dt { display: flex; align-items: center; gap: .33rem; color: var(--ui-text); font-weight: 650; white-space: nowrap; }
+.oled-live-legend dd { margin: 0; }
+.oled-live-legend kbd { color: var(--ui-muted); font-size: .72rem; }
+.oled-live-saved { margin-block: .25rem; font-size: .8rem; }
+.oled-live-saved > div { display: grid; gap: .35rem; margin-block: .55rem; max-width: 15rem; }
+
+@media (hover: hover) and (pointer: fine) {
+  .oled-live-action:not(:disabled):hover, .oled-live-round:not(:disabled):not([data-press]):hover {
+    background: var(--ui-accent-wash); color: var(--ui-accent);
+  }
+}
+@container live-oled (max-width: 35rem) {
+  .oled-live-body { grid-template-columns: minmax(0, 1fr); }
+  .oled-live-side { grid-template-columns: 1fr 1.25fr 1fr; align-items: center; }
+  .oled-live-side-title { font-size: .7rem; }
+  .oled-live-pin { inset-inline-start: auto; width: min(56%, 12rem); }
+}
+@container live-oled (max-width: 24rem) {
+  .oled-live-toolbar { min-height: 5.25rem; align-items: flex-start; flex-direction: column; gap: .2rem; }
+  .oled-live-tools { align-self: flex-end; }
+  .oled-live-status { gap: .35rem; }
+  .oled-live-legend { grid-template-columns: 1fr; gap: .3rem; }
+  .oled-live-legend > div { grid-template-columns: minmax(6.5rem, .88fr) 1fr; align-items: center; }
+  .oled-live-refresh-modes button { padding-inline: .45rem; font-size: .72rem; }
+}
+@media (min-width: 641px) {
+  .oled-live-dialog .oled-live-display-group {
+    width: min(100%, max(12rem, calc((100dvh - 29.5rem) * 2)));
+  }
+}
+@media (max-width: 640px) {
+  .oled-live-dialog { width: min(100%, 32rem); height: min(52rem, calc(100dvh - .75rem)); max-height: calc(100dvh - .75rem); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .oled-live-round { transition: none; }
+  .oled-live-round:active:not(:disabled), .oled-live-round[data-press] { transform: none; }
+  .oled-live-round[data-press="held"]::after, .oled-live-details, .oled-live-refresh-icon[data-reading="true"] { animation: none; }
+}
