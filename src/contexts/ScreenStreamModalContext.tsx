@@ -18,15 +18,12 @@ export function ScreenStreamModalProvider({
   children: React.ReactNode;
 }) {
   const [isOpen, setIsOpen] = useState(false);
-  const [origin, setOrigin] = useState<string>();
+  const [origin, setOrigin] = useState<DOMRect>();
 
   const value = useMemo(() => {
     const open = (event?: React.MouseEvent<HTMLButtonElement>) => {
       if (event && event.detail > 0) {
-        const box = event.currentTarget.getBoundingClientRect();
-        const x = 100 * (box.left + box.width / 2) / window.innerWidth;
-        const y = 100 * (box.top + box.height / 2) / window.innerHeight;
-        setOrigin(x + "% " + y + "%");
+        setOrigin(event.currentTarget.getBoundingClientRect());
       } else {
         setOrigin(undefined);
       }
@@ -43,7 +40,7 @@ export function ScreenStreamModalProvider({
   return (
     <ScreenStreamModalContext.Provider value={value}>
       {children}
-      <ScreenStreamModal isOpen={isOpen} motionOrigin={origin} onClose={() => setIsOpen(false)} />
+      <ScreenStreamModal isOpen={isOpen} motionAnchor={origin} onClose={() => setIsOpen(false)} />
     </ScreenStreamModalContext.Provider>
   );
 }

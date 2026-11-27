@@ -7,13 +7,13 @@ import ScreenStreamWorkspace from "./ScreenStreamWorkspace";
 interface ScreenStreamModalProps {
  isOpen: boolean;
  onClose: () => void;
- motionOrigin?: string;
+ motionAnchor?: DOMRect;
 }
 
 export default function ScreenStreamModal({
  isOpen,
  onClose,
- motionOrigin,
+ motionAnchor,
 }: ScreenStreamModalProps) {
  const keyboardScopeRef = useRef<HTMLDivElement | null>(null);
  const keyboardActionsRef = useRef<ScreenStreamKeyboardActions | null>(null);
@@ -32,7 +32,7 @@ export default function ScreenStreamModal({
  keyboardScopeRef={keyboardScopeRef}
  ariaLabelledBy={heading}
  motionPreset="oled"
- motionOrigin={motionOrigin}
+ motionAnchor={motionAnchor}
  containerClassnames="oled-live-dialog"
  >
  <h2 className="oled-live-heading" id={heading}>Pantalla en vivo</h2>

@@ -1,6 +1,6 @@
 // src/components/PinScreen.tsx
 import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { PinAuthResult, PinSubmitResult } from "../types/PinAuthTypes";
 import BrandMark from "./BrandMark";
 
@@ -20,6 +20,7 @@ interface PinScreenProps {
  errorMessage?: string;
  loadingMessage?: string;
  compactInvalidPinError?: boolean;
+ footer?: ReactNode;
 }
 
 export default function PinScreen({
@@ -36,6 +37,7 @@ export default function PinScreen({
  errorMessage = "No se pudo validar el PIN.",
  loadingMessage = "Validando...",
  compactInvalidPinError = false,
+ footer,
 }: PinScreenProps) {
  const reduceMotion = useReducedMotion();
  const pinRef = useRef<HTMLInputElement>(null);
@@ -332,6 +334,7 @@ export default function PinScreen({
  )}
  </AnimatePresence>
  </motion.form>
+ {footer}
  </div>
  </div>
  );

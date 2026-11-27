@@ -13,6 +13,8 @@ import OledBitmapText from "./OledBitmapText";
 interface OledCommandPreviewProps {
   commands: OledCommand[];
   className?: string;
+  monochrome?: boolean;
+  ariaLabel?: string;
 }
 
 interface RenderState {
@@ -22,23 +24,27 @@ interface RenderState {
   inverted: boolean;
 }
 
-const OLED_BLACK = "#020617";
-const OLED_WHITE = "#dffcff";
-const OLED_MUTED = "#67e8f9";
+const OLED_BLACK = "var(--oled-preview-black, #020617)";
+const OLED_WHITE = "var(--oled-preview-white, #dffcff)";
+const OLED_MUTED = "var(--oled-preview-muted, #67e8f9)";
 
 export default function OledCommandPreview({
   commands,
   className = "",
+  monochrome = false,
+  ariaLabel = "Preview OLED STM",
 }: OledCommandPreviewProps) {
   const reactId = useId();
   const clipId = `oled-preview-${reactId.replace(/:/g, "")}`;
-  const elements = renderCommands(commands);
+  const elements = renderCommands(commands, monochrome);
 
   return (
     <svg
       viewBox={`0 0 ${SSD1306_WIDTH} ${SSD1306_HEIGHT}`}
       role="img"
-      aria-label="Preview OLED STM"
+      aria-label={ariaLabel}
+      shapeRendering={monochrome ? "crispEdges" : undefined}
+      data-monochrome={monochrome || undefined}
       className={`block aspect-[2/1] w-full rounded-md border border-cyan-300/30 bg-[var(--ui-bg-0)] ${className}`}
     >
       <defs>
@@ -52,7 +58,7 @@ export default function OledCommandPreview({
   );
 }
 
-function renderCommands(commands: OledCommand[]): ReactNode[] {
+function renderCommands(commands: OledCommand[], monochrome: boolean): ReactNode[] {
   const state: RenderState = {
     cursorX: 0,
     cursorY: 0,
@@ -131,7 +137,8 @@ function renderCommands(commands: OledCommand[]): ReactNode[] {
           />
         );
         break;
-      case "fillRect":
+      case "fillRect": {
+        const xor = monochrome && state.color === SSD1306Color.Inverse;
         elements.push(
           <rect
             key={key++}
@@ -139,10 +146,12 @@ function renderCommands(commands: OledCommand[]): ReactNode[] {
             y={command.y}
             width={command.w}
             height={command.h}
-            fill={paint(state)}
+            fill={xor ? "#fff" : paint(state)}
+            style={xor ? { mixBlendMode: "difference" } : undefined}
           />
         );
         break;
+      }
       case "drawTriangle":
       case "drawFillTriangle":
         elements.push(

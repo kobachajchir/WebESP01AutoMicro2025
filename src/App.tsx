@@ -25,6 +25,7 @@ const ControlSection = lazy(() => import("./pages/ControlSection"));
 const EstadoSection = lazy(() => import("./pages/EstadoSection"));
 const DocsSection = lazy(() => import("./pages/DocsSection"));
 const DocTopicSection = lazy(() => import("./pages/DocTopicSection"));
+const OledLibrary = lazy(() => import("./features/oledLibrary/OledLibrary"));
 const OledEditorSection = lazy(() => import("./pages/OledEditorSection"));
 const ProtocolSection = lazy(() => import("./pages/ProtocolSection"));
 const TrackFollowerSection = lazy(() => import("./pages/TrackFollowerSection"));
@@ -126,6 +127,10 @@ const App: React.FC = () => {
               {routeLoader("Cargando documentacion", <DocTopicSection />)}
             </ProtectedRoute>
           ),
+        },
+        {
+          path: "oled-biblioteca",
+          element: routeLoader("Cargando biblioteca OLED", <OledLibrary />),
         },
         {
           path: "oled-editor",

@@ -40,6 +40,7 @@ import LineFollowPanel from "../features/lineFollow/LineFollowPanel";
 import ThemeModeToggleCard from "../components/ThemeModeToggleCard";
 import { useReducedMotion } from "framer-motion";
 import { curvatureText, shapeTrack } from "../features/lineFollow/lineTrack";
+import { differentialWheelTravel } from "../features/lineFollow/wheelTravel";
 import { toast } from "sonner";
 
 type CameraMode = "top" | "iso" | "chase" | "orbit";
@@ -153,6 +154,7 @@ export default function TrackFollowerSection() {
   const trackCurvature = shapedTrack.curvature;
   const [obstacles, setObstacles] = useState<ObstaclePoint[]>([]);
   const [pose, setPose] = useState<TrackPose>(() => poseRef.current);
+  const [wheelEpoch, setWheelEpoch] = useState(0);
   const [lastIr, setLastIr] = useState<IrSnapshot>(() =>
     createIdleTrackIrSnapshot(DEFAULT_IR_PERIOD_MS),
   );
@@ -337,6 +339,7 @@ export default function TrackFollowerSection() {
   function handleSimulationToggle() {
     const next = !simulationEnabled;
     setSimulationEnabled(next);
+    setWheelEpoch(value => value + 1);
     segmentRef.current += 1;
     lastPointRef.current = null;
     if (next) {
@@ -440,6 +443,7 @@ export default function TrackFollowerSection() {
   }
 
   function resetSession() {
+    setWheelEpoch(value => value + 1);
     firmwareOriginRef.current = null;
     poseRef.current = { x: 0, z: 0, theta: 0, seq: 0 };
     segmentRef.current = 0;
@@ -556,6 +560,7 @@ export default function TrackFollowerSection() {
                 shape={shapedTrack}
                 obstacles={obstacles}
                 pose={pose}
+                wheelEpoch={wheelEpoch}
                 cameraMode={cameraMode}
                 onManualCameraChange={handleManualCameraChange}
                 renderMode={renderMode}
@@ -800,6 +805,7 @@ function TrackMapScene({
   shape,
   obstacles,
   pose,
+  wheelEpoch,
   cameraMode,
   onManualCameraChange,
   renderMode,
@@ -812,6 +818,7 @@ function TrackMapScene({
   shape: ReturnType<typeof shapeTrack>;
   obstacles: ObstaclePoint[];
   pose: TrackPose;
+  wheelEpoch: number;
   cameraMode: CameraMode | null;
   onManualCameraChange: () => void;
   renderMode: RenderMode;
@@ -845,6 +852,7 @@ function TrackMapScene({
           <TrackVehicleModel
             modelUrl={modelUrl}
             pose={pose}
+            wheelEpoch={wheelEpoch}
             latestLine={latestLine}
             debugSensors={debugSensors}
             objectDetections={objectDetections}
@@ -1073,12 +1081,14 @@ function ObstacleInstances({ obstacles }: { obstacles: ObstaclePoint[] }) {
 function TrackVehicleModel({
   modelUrl,
   pose,
+  wheelEpoch,
   latestLine,
   debugSensors,
   objectDetections,
 }: {
   modelUrl: string;
   pose: TrackPose;
+  wheelEpoch: number;
   latestLine: LineObservation;
   debugSensors: boolean;
   objectDetections: IrObjectAxialDetections;
@@ -1090,9 +1100,31 @@ function TrackVehicleModel({
   const vehicleRef = useRef<THREE.Group>(null);
   const modelRef = useRef<THREE.Group>(null);
 
-  const modelScene = useMemo(() => scene.clone(true), [scene]);
+  const { modelScene, left, right, radius, axleWidth } = useMemo(() => {
+    const modelScene = scene.clone(true);
+    modelScene.updateMatrixWorld(true);
+    const pivotWheel = (side: "L" | "R") => {
+      const wheel = modelScene.getObjectByName("AutoMicro_V2_Wheel_" + side);
+      if (!wheel) return null;
+      const bounds = new THREE.Box3().setFromObject(wheel);
+      if (bounds.isEmpty()) return null;
+      const pivot = new THREE.Group();
+      pivot.position.copy(modelScene.worldToLocal(bounds.getCenter(new THREE.Vector3())));
+      modelScene.add(pivot);
+      pivot.attach(wheel);
+      return { pivot, radius: (bounds.max.y - bounds.min.y) / 2 };
+    };
+    const left = pivotWheel("L");
+    const right = pivotWheel("R");
+    return { modelScene, left, right, radius: left && right ? (left.radius + right.radius) / 2 : 0,
+      axleWidth: left && right ? Math.abs(right.pivot.position.x - left.pivot.position.x) : 0 };
+  }, [scene]);
+  const reducedMotion = useReducedMotion();
+  const previous = useRef<{ pose: TrackPose; epoch: number } | null>(null);
+  const targetRoll = useRef({ left: 0, right: 0 });
+  const invalidate = useThree(state => state.invalidate);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!modelRef.current) {
       return;
     }
@@ -1110,14 +1142,39 @@ function TrackVehicleModel({
     modelRef.current.position.y += groundOffset;
   }, [modelScene]);
 
-  useEffect(() => {
-    if (!vehicleRef.current) {
-      return;
+  useLayoutEffect(() => {
+    vehicleRef.current?.position.set(pose.x, 0, pose.z);
+    vehicleRef.current?.rotation.set(0, pose.theta, 0);
+    const before = previous.current;
+    previous.current = { pose, epoch: wheelEpoch };
+    const scale = modelRef.current?.scale.x ?? 1;
+    if (!before || before.epoch !== wheelEpoch || !radius) {
+      targetRoll.current = { left: 0, right: 0 };
+      if (left) left.pivot.rotation.x = 0;
+      if (right) right.pivot.rotation.x = 0;
+    } else if (Math.hypot(pose.x - before.pose.x, pose.z - before.pose.z) < .5) {
+      const travel = differentialWheelTravel(before.pose, pose, axleWidth * scale);
+      targetRoll.current.left -= travel.left / (radius * scale);
+      targetRoll.current.right -= travel.right / (radius * scale);
     }
+    invalidate();
+  }, [axleWidth, invalidate, left, pose, radius, right, wheelEpoch]);
 
-    vehicleRef.current.position.set(pose.x, 0, pose.z);
-    vehicleRef.current.rotation.set(0, pose.theta, 0);
-  }, [pose.theta, pose.x, pose.z]);
+  useFrame((_, dt) => {
+    if (!left || !right) return;
+    const target = targetRoll.current;
+    const blend = reducedMotion ? 1 : 1 - Math.exp(-dt * 34);
+    const pendingLeft = target.left - left.pivot.rotation.x;
+    const pendingRight = target.right - right.pivot.rotation.x;
+    if (Math.abs(pendingLeft) + Math.abs(pendingRight) > .008 && !reducedMotion) {
+      left.pivot.rotation.x += pendingLeft * blend;
+      right.pivot.rotation.x += pendingRight * blend;
+      invalidate();
+    } else {
+      left.pivot.rotation.x = target.left;
+      right.pivot.rotation.x = target.right;
+    }
+  });
 
   return (
     <group ref={vehicleRef}>

@@ -79,6 +79,7 @@ export default function ScreenStreamWorkspace({
   const inAction = useRef(false);
   const press = useRef<Press | null>(null);
   const afterAction = useRef<number | undefined>(undefined);
+  const turnPulse = useRef<Animation | null>(null);
 
   const privateScreen = isLocalOledScreen(currentScreen?.screenCode, currentScreen?.source);
   const supported = hello?.features?.oledMirror === true;
@@ -114,6 +115,7 @@ export default function ScreenStreamWorkspace({
   useEffect(() => () => {
     window.clearTimeout(press.current?.timer);
     window.clearTimeout(afterAction.current);
+    turnPulse.current?.cancel();
   }, []);
 
   function changeMode(value: string) {
@@ -189,8 +191,16 @@ export default function ScreenStreamWorkspace({
     sendButton(kind, held.target, performance.now() - held.started >= holdMs);
   }
 
-  function rotate(direction: "left" | "right") {
-    if (controlsReady) void sendInput(direction === "left" ? "ROTATE_LEFT" : "ROTATE_RIGHT");
+  function rotate(direction: "left" | "right", button?: HTMLButtonElement) {
+    if (!controlsReady) return;
+    if (button && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      turnPulse.current?.cancel();
+      turnPulse.current = button.animate(
+        [{ transform: `scale(.94) rotate(${direction === "left" ? -7 : 7}deg)` }, { transform: "none" }],
+        { duration: 140, easing: "cubic-bezier(.23, 1, .32, 1)" },
+      );
+    }
+    void sendInput(direction === "left" ? "ROTATE_LEFT" : "ROTATE_RIGHT");
   }
 
   useLayoutEffect(() => {
@@ -286,10 +296,10 @@ export default function ScreenStreamWorkspace({
           <div>
             <button type="button" className="oled-live-round" data-oled-physical aria-label="Girar a la izquierda"
               aria-keyshortcuts={isModal ? "ArrowLeft ArrowUp" : undefined}
-              title="Girar a la izquierda" disabled={!controlsReady} onClick={() => rotate("left")}><span aria-hidden="true">↶</span></button>
+              title="Girar a la izquierda" disabled={!controlsReady} onClick={event => rotate("left", event.detail > 0 ? event.currentTarget : undefined)}><span aria-hidden="true">↶</span></button>
             <button type="button" className="oled-live-round" data-oled-physical aria-label="Girar a la derecha"
               aria-keyshortcuts={isModal ? "ArrowRight ArrowDown" : undefined}
-              title="Girar a la derecha" disabled={!controlsReady} onClick={() => rotate("right")}><span aria-hidden="true">↷</span></button>
+              title="Girar a la derecha" disabled={!controlsReady} onClick={event => rotate("right", event.detail > 0 ? event.currentTarget : undefined)}><span aria-hidden="true">↷</span></button>
           </div>
           <div>
             {inputButton("user", "Botón de usuario", "U")}

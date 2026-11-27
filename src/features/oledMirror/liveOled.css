@@ -3,6 +3,23 @@
   height: min(46rem, calc(100dvh - 2rem));
   max-height: calc(100dvh - 2rem);
 }
+:root .app-shell .app-dialog.oled-live-dialog--reveal {
+  overflow: visible;
+  isolation: isolate;
+  background: none;
+  border-color: transparent;
+  box-shadow: none;
+  backdrop-filter: none;
+}
+.oled-live-material {
+  position: absolute;
+  inset: -1px;
+  z-index: -1;
+  pointer-events: none;
+  border: 1px solid var(--ui-ring);
+  border-radius: inherit;
+  background: var(--ui-panel-solid);
+}
 .oled-live-dialog .app-dialog__content {
   overflow-y: auto;
   scrollbar-gutter: stable;

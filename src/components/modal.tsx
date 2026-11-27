@@ -1,4 +1,4 @@
-import React, { useEffect, useLayoutEffect, useRef } from "react";
+import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { useMediaQuery } from "../hooks/useMediaQuery";
@@ -18,7 +18,7 @@ interface ModalProps {
   ariaDescribedBy?: string;
   closeDisabled?: boolean;
   motionPreset?: "default" | "motor" | "oled";
-  motionOrigin?: string;
+  motionAnchor?: DOMRect;
 }
 
 const Modal: React.FC<ModalProps> = ({
@@ -33,22 +33,33 @@ const Modal: React.FC<ModalProps> = ({
   ariaDescribedBy,
   closeDisabled = false,
   motionPreset = "default",
-  motionOrigin,
+  motionAnchor,
 }) => {
   const isMobile = useMediaQuery("(max-width: 640px)");
   const reduceMotion = useReducedMotion();
   const internalDialogRef = useRef<HTMLDivElement>(null);
   const dialogRef = keyboardScopeRef ?? internalDialogRef;
   const onCloseRef = useRef(onClose);
+  const hasReveal = motionPreset === "oled" && !!motionAnchor && !reduceMotion;
+  const [material, setMaterial] = useState<{ transform: string; clipPath: string }>();
   const closedPanel = {
     opacity: 0,
-    transform: reduceMotion || (motionPreset === "oled" && !motionOrigin)
+    transform: reduceMotion || motionPreset === "oled"
       ? "translateY(0) scale(1)"
-      : motionPreset === "oled" ? "translateY(4px) scale(0.94)"
       : isMobile ? (motionPreset === "motor" ? "translateY(32px)" : "translateY(100%)")
       : (motionPreset === "motor" ? "translateY(8px) scale(0.96)" : "translateY(12px) scale(0.97)"),
   };
   useModalScrollLock(isOpen);
+  useLayoutEffect(() => {
+    if (!isOpen || !hasReveal || !motionAnchor) return;
+    const target = dialogRef.current?.getBoundingClientRect();
+    if (!target || !motionAnchor.width || !motionAnchor.height) return;
+    const dx = motionAnchor.left - target.left;
+    const dy = motionAnchor.top - target.top;
+    const right = Math.max(0, target.width - motionAnchor.width);
+    const bottom = Math.max(0, target.height - motionAnchor.height);
+    setMaterial({ transform: `translate(${dx}px, ${dy}px)`, clipPath: `inset(0 ${right}px ${bottom}px 0 round 12px)` });
+  }, [dialogRef, hasReveal, isOpen, motionAnchor]);
 
   useEffect(() => {
     onCloseRef.current = () => { if (!closeDisabled) onClose(); };
@@ -130,7 +141,7 @@ const Modal: React.FC<ModalProps> = ({
     window.addEventListener("keydown", onKey);
     return () => {
       window.removeEventListener("keydown", onKey);
-      previousFocus?.focus();
+      previousFocus?.focus({ preventScroll: true });
     };
   }, [isOpen, keyboardNavigationEnabled, dialogRef]);
 
@@ -165,9 +176,12 @@ const Modal: React.FC<ModalProps> = ({
             tabIndex={-1}
             variants={{ closed: closedPanel, open: { opacity: 1, transform: "translateY(0) scale(1)" } }}
             transition={{ duration: reduceMotion ? 0.12 : 0.24, ease: [0.23, 1, 0.32, 1] }}
-            className={`app-dialog relative z-10 overflow-hidden flex flex-col ${containerClassnames}`}
-            style={motionOrigin ? { transformOrigin: motionOrigin } : undefined}
+            className={`app-dialog relative z-10 overflow-hidden flex flex-col ${containerClassnames}${hasReveal ? " oled-live-dialog--reveal" : ""}`}
           >
+            {hasReveal && material && <motion.div aria-hidden="true" className="oled-live-material"
+              variants={{ closed: material, open: { transform: "translate(0px, 0px)", clipPath: "inset(0 0px 0px 0 round 12px)" } }}
+              initial="closed" animate="open" exit="closed"
+              transition={{ duration: .24, ease: [0.23, 1, 0.32, 1] }} /> }
             {/* Botón cerrar */}
             <button
               type="button"

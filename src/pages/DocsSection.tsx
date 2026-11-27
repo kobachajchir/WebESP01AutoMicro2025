@@ -1,4 +1,4 @@
-import { useNavigate, useSearchParams } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import PageHeader from "../components/PageHeader";
 import DocsFirmwareSelector from "../features/docs/DocsFirmwareSelector";
 import {
@@ -57,6 +57,7 @@ export default function DocsSection() {
           </div>
         </div>
 
+        <Link className="app-button self-start px-4 py-2" to="/oled-biblioteca">Biblioteca y simulador OLED</Link>
         <div className="docs-topic-grid">
           {DOC_TOPICS.map((topic) => {
             const variant = topic.variants[activeTarget];

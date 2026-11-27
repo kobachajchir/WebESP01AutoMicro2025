@@ -1,0 +1,28 @@
+.oled-library { width: min(100% - 2rem, 78rem); margin-inline: auto; padding-block: 1.25rem 3rem; color: var(--ui-text); }
+.oled-library-switch { display: flex; align-items: center; flex-wrap: wrap; justify-content: space-between; gap: .75rem; margin: 1.2rem 0; }
+.oled-library-switch > span, .oled-library-description, .oled-library-guide dd { color: var(--ui-muted); font-size: .88rem; }
+.oled-library-grid { display: grid; grid-template-columns: minmax(0, 1.48fr) minmax(18rem, 1fr); gap: 1rem; align-items: start; }
+.oled-library-panel { border: 1px solid var(--ui-ring); border-radius: var(--ui-radius); background: var(--ui-panel); padding: clamp(.85rem, 2.5vw, 1.5rem); }
+.oled-library-stage { display: grid; gap: .95rem; grid-template-rows: auto; }
+.oled-library-stage header { display: flex; justify-content: space-between; align-items: center; gap: .6rem; min-height: 2.9rem; }
+.oled-library-stage h2, .oled-library-tools h2 { margin: 0; font-size: clamp(1rem, 2.5vw, 1.4rem); font-weight: 750; }
+.oled-library code { color: var(--ui-muted); font-size: .77rem; flex-shrink: 0; }
+.oled-library-display { aspect-ratio: 2; display: grid; place-items: center; overflow: hidden; background: #000; color: #ddd; border-radius: var(--ui-radius); }
+.oled-library-display > svg { border: 0; isolation: isolate; --oled-preview-black: #000; --oled-preview-white: #fff; --oled-preview-muted: #fff; }
+.oled-library-tools { display: grid; gap: .85rem; }
+.oled-library-field { display: grid; gap: .4rem; color: var(--ui-muted); font-size: .87rem; }
+.oled-library-field > :is(input,select) { width: 100%; min-height: 2.75rem; padding-inline: .62rem; border: 1px solid var(--ui-ring); border-radius: var(--ui-radius); color: var(--ui-text); background: var(--ui-panel-strong); }
+.oled-library-tree { max-height: min(29rem, 56dvh); overflow: auto; scrollbar-gutter: stable; }
+.oled-library-tree summary { padding: .58rem .35rem; cursor: pointer; font-weight: 650; }
+.oled-library-tree button { display: flex; width: 100%; justify-content: space-between; gap: .55rem; text-align: left; padding: .56rem .6rem; border-radius: .35rem; font-size: .85rem; }
+.oled-library-tree button[aria-pressed="true"] { background: var(--ui-accent-wash); color: var(--ui-accent); }
+.oled-library :focus-visible { outline: 2px solid var(--ui-ring-strong); outline-offset: -1px; }
+.oled-library-controls, .oled-library-controls > div, .oled-library-long { display: flex; justify-content: space-between; gap: .55rem; }
+.oled-library-notice { min-height: 2.25rem; color: var(--ui-muted); }
+.oled-library-guide { display: grid; gap: .7rem; margin: 0; }
+.oled-library-guide dt { font-weight: 650; }
+.oled-library-guide dd { margin: .16rem 0 0; }
+@media (max-width: 760px) {
+  .oled-library-grid { grid-template-columns: minmax(0, 1fr); }
+  .oled-library-tree { max-height: 22rem; }
+}
