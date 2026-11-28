@@ -58,7 +58,7 @@ const App: React.FC = () => {
         {
           path: "home",
           element: (
-            <ProtectedRoute loadingLabel="Cargando dashboard">
+            <ProtectedRoute>
               {routeLoader("Cargando dashboard", <Home />)}
             </ProtectedRoute>
           ),
@@ -66,7 +66,7 @@ const App: React.FC = () => {
         {
           path: "wifi",
           element: (
-            <ProtectedRoute loadingLabel="Cargando WiFi">
+            <ProtectedRoute>
               {routeLoader("Cargando WiFi", <WifiSection />)}
             </ProtectedRoute>
           ),
@@ -74,19 +74,19 @@ const App: React.FC = () => {
         {
           path: "statics",
           element: (
-            <ProtectedRoute loadingLabel="Cargando sensores">
+            <ProtectedRoute>
               {routeLoader("Cargando sensores", <EstadoSection />)}
             </ProtectedRoute>
           ),
         },
         {
           path: "control/calibracion",
-          element: <ProtectedRoute loadingLabel="Cargando calibración de motores">{routeLoader("Cargando calibración de motores", <MotorCalibrationSection />)}</ProtectedRoute>,
+          element: <ProtectedRoute>{routeLoader("Cargando calibración de motores", <MotorCalibrationSection />)}</ProtectedRoute>,
         },
         {
           path: "control",
           element: (
-            <ProtectedRoute loadingLabel="Cargando control">
+            <ProtectedRoute>
               {routeLoader("Cargando control", <ControlSection />)}
             </ProtectedRoute>
           ),
@@ -98,7 +98,7 @@ const App: React.FC = () => {
         {
           path: "seguidor-pista",
           element: (
-            <ProtectedRoute loadingLabel="Cargando seguidor">
+            <ProtectedRoute>
               {routeLoader("Cargando seguidor", <TrackFollowerSection />)}
             </ProtectedRoute>
           ),
@@ -106,7 +106,7 @@ const App: React.FC = () => {
         {
           path: "protocol",
           element: (
-            <ProtectedRoute loadingLabel="Cargando UNER Studio">
+            <ProtectedRoute>
               {routeLoader("Cargando UNER Studio", <ProtocolSection />)}
             </ProtectedRoute>
           ),
@@ -114,7 +114,7 @@ const App: React.FC = () => {
         {
           path: "docs",
           element: (
-            <ProtectedRoute loadingLabel="Cargando documentacion">
+            <ProtectedRoute>
               {routeLoader("Cargando documentacion", <DocsSection />)}
             </ProtectedRoute>
           ),
@@ -122,7 +122,7 @@ const App: React.FC = () => {
         {
           path: "docs/:topicSlug",
           element: (
-            <ProtectedRoute loadingLabel="Cargando documentacion">
+            <ProtectedRoute>
               {routeLoader("Cargando documentacion", <DocTopicSection />)}
             </ProtectedRoute>
           ),
@@ -134,7 +134,7 @@ const App: React.FC = () => {
         {
           path: "oled-editor",
           element: (
-            <ProtectedRoute loadingLabel="Cargando OLED Studio">
+            <ProtectedRoute>
               {routeLoader("Cargando OLED Studio", <OledEditorSection />)}
             </ProtectedRoute>
           ),

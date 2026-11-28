@@ -13,6 +13,7 @@ interface ModalProps {
   /** Desactiva el foco inicial en controles y su navegación por teclado. */
   keyboardNavigationEnabled?: boolean;
   keyboardScopeRef?: React.RefObject<HTMLDivElement | null>;
+  returnFocusRef?: React.RefObject<HTMLElement | null>;
   containerClassnames?: string;
   ariaLabelledBy?: string;
   ariaDescribedBy?: string;
@@ -28,6 +29,7 @@ const Modal: React.FC<ModalProps> = ({
   closeOnOverlayClick = true,
   keyboardNavigationEnabled = true,
   keyboardScopeRef,
+  returnFocusRef,
   containerClassnames = "",
   ariaLabelledBy,
   ariaDescribedBy,
@@ -147,7 +149,11 @@ const Modal: React.FC<ModalProps> = ({
   }, [isOpen, keyboardNavigationEnabled, dialogRef]);
 
   return createPortal(
-    <AnimatePresence>
+    <AnimatePresence onExitComplete={() => {
+      if (!isOpen && returnFocusRef?.current?.isConnected) {
+        returnFocusRef.current.focus({ preventScroll: true });
+      }
+    }}>
       {isOpen && (
         <motion.div
           key="dialog-layer"

@@ -20,7 +20,6 @@ export interface StmAuthState {
 
 interface UserContextType {
   user: User | null;
-  loading: boolean;
   remotePinAuthenticated: boolean;
   localEspDebugReady: boolean;
   stmAuth: StmAuthState;
@@ -65,7 +64,6 @@ export let externalSetDevMode: ((value: boolean) => void) | null = null;
 export const UserProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
   const { connected, connectionPhase, hello, mockMode, request, subscribe, subscribeEvent } = useWebSocket();
   const [user, setCurrentUser] = useState<User | null>(null);
-  const [loading, setLoading] = useState(false);
   const [stmAuth, setStmAuth] = useState<StmAuthState>(EMPTY_STM_AUTH);
   const [sessionNotice, setSessionNotice] = useState<string | null>(null);
   const [devMode, setDevMode] = useState(false);
@@ -231,7 +229,6 @@ export const UserProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     options: { reconcileSessionOnTimeout?: boolean } = {},
   ): Promise<PinAuthResult> => {
     if (!connected) return { ok: false, reason: "transport-error", message: "WebSocket API v1 no esta listo." };
-    setLoading(true);
     try {
       const data = await request<AuthResponse>(command, args);
       return applyAuthResponse(data);
@@ -247,8 +244,6 @@ export const UserProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
         };
       }
       return failure;
-    } finally {
-      setLoading(false);
     }
   }, [applyAuthResponse, connected, reconcileStmSession, request]);
 
@@ -268,27 +263,22 @@ export const UserProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
       // La respuesta 0x51 confirma que el PIN fue correcto. Antes de abrir las
       // rutas protegidas se consulta 0x5D para comprobar que F4 y ESP conservan
       // la misma sesion; asi la UI nunca entra a Home con un grant ya revocado.
-      setLoading(true);
-      try {
-        const confirmed = await reconcileStmSession();
-        if (!confirmed?.ok) {
-          setStmAuth(EMPTY_STM_AUTH);
-          setSessionNotice(
-            "El PIN fue correcto, pero la sesion no permanecio activa entre el STM32 y la ESP. Revisa el enlace F4/ESP e intenta otra vez.",
-          );
-          return {
-            ok: false,
-            reason: "grant-rejected" as const,
-            message: "El PIN fue aceptado, pero no se pudo confirmar una sesion activa con el STM32.",
-            authSource: "stm32" as const,
-          };
-        }
-
-        setSessionNotice(null);
-        setCurrentUser({ id: "stm-session", name: "Usuario STM32" });
-      } finally {
-        setLoading(false);
+      const confirmed = await reconcileStmSession();
+      if (!confirmed?.ok) {
+        setStmAuth(EMPTY_STM_AUTH);
+        setSessionNotice(
+          "El PIN fue correcto, pero la sesion no permanecio activa entre el STM32 y la ESP. Revisa el enlace F4/ESP e intenta otra vez.",
+        );
+        return {
+          ok: false,
+          reason: "grant-rejected" as const,
+          message: "El PIN fue aceptado, pero no se pudo confirmar una sesion activa con el STM32.",
+          authSource: "stm32" as const,
+        };
       }
+
+      setSessionNotice(null);
+      setCurrentUser({ id: "stm-session", name: "Usuario STM32" });
     }
     return result;
   }, [connected, reconcileStmSession, runPinCommand]);
@@ -395,7 +385,7 @@ export const UserProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
 
   return (
     <UserContext.Provider value={{
-      user, loading, remotePinAuthenticated: user?.id === "stm-session" && stmAuth.authenticated, localEspDebugReady, stmAuth,
+      user, remotePinAuthenticated: user?.id === "stm-session" && stmAuth.authenticated, localEspDebugReady, stmAuth,
       login, loginDebug, validatePin, changePin, logout, sessionNotice, clearSessionNotice,
       setUser, devMode, setDevMode,
     }}>

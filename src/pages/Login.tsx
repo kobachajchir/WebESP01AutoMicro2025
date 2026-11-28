@@ -7,14 +7,14 @@ import { useUser } from "../contexts/UserContext";
 export default function Login() {
   const { login, loginDebug, sessionNotice } = useUser();
   const [debug, setDebug] = useState(false);
-  const [debugPending, setDebugPending] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
 
-  async function submitDebug(pin: string) {
-    setDebugPending(true);
+  async function submitPin(pin: string) {
+    setSubmitting(true);
     try {
-      return await loginDebug(pin);
+      return await (debug ? loginDebug(pin) : login(pin));
     } finally {
-      setDebugPending(false);
+      setSubmitting(false);
     }
   }
 
@@ -28,11 +28,11 @@ export default function Login() {
       submitLabel={debug ? "Entrar al ESP01" : "Ingresar"}
       digitsCount={4}
       canClose={false}
-      onSubmit={debug ? submitDebug : login}
+      onSubmit={submitPin}
       idleMessage={debug ? "Ingresá los 4 dígitos del PIN de depuración." : sessionNotice ?? "Ingresá los 4 dígitos del PIN de acceso."}
       errorMessage={debug ? "No se pudo validar el PIN con el ESP01." : "No se pudo validar el PIN con el STM32."}
       footer={<div className="mt-4 flex flex-col items-center gap-3 text-sm text-[var(--ui-accent)]">
-        <button type="button" disabled={debugPending} className="underline-offset-4 hover:underline" onClick={() => setDebug((value) => !value)}>
+        <button type="button" disabled={submitting} className="underline-offset-4 hover:underline" onClick={() => setDebug((value) => !value)}>
           {debug ? "Volver al acceso del vehículo" : "Acceso local ESP01"}
         </button>
         <Link className="underline-offset-4 hover:underline" to="/oled-biblioteca">Biblioteca y simulador OLED</Link>
