@@ -1,4 +1,4 @@
-import { useEffect, useRef, useTransition } from "react";
+import { useEffect, useId, useRef, useTransition } from "react";
 
 type Euler = { yaw: number; pitch: number; roll: number };
 
@@ -15,6 +15,7 @@ export default function MockEulerGenerator({
   onMsChange,
   onUpdate,
 }: MockEulerGeneratorProps) {
+  const intervalId = useId();
   const intervalRef = useRef<number | null>(null);
   const t0Ref = useRef<number>(performance.now());
   const onUpdateRef = useRef(onUpdate);
@@ -92,10 +93,11 @@ export default function MockEulerGenerator({
         </span>
       </div>
 
-      <label className="mb-1 block text-xs text-[var(--ui-muted)]">Intervalo (ms)</label>
+      <label htmlFor={intervalId} className="mb-1 block text-xs text-[var(--ui-muted)]">Intervalo (ms)</label>
       <div className="flex items-center gap-3">
         <input
           type="range"
+          aria-label="Ajustar intervalo (ms)"
           min={50}
           max={3000}
           step={10}
@@ -104,6 +106,7 @@ export default function MockEulerGenerator({
           className="sensor-orientation-axis-slider flex-1"
         />
         <input
+          id={intervalId}
           type="number"
           min={50}
           max={3000}

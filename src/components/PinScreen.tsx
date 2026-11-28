@@ -1,6 +1,6 @@
 // src/components/PinScreen.tsx
 import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import type { PinAuthResult, PinSubmitResult } from "../types/PinAuthTypes";
 import BrandMark from "./BrandMark";
 
@@ -8,6 +8,7 @@ type PinScreenStatus = "idle" | "loading" | "error";
 
 interface PinScreenProps {
  title?: string;
+ titleId?: string;
  subtitle?: string;
  kicker?: string;
  submitLabel?: string;
@@ -25,6 +26,7 @@ interface PinScreenProps {
 
 export default function PinScreen({
  title = "Ingresar PIN",
+ titleId,
  subtitle = "Usa el PIN de 4 digitos guardado en el ESP.",
  kicker = "Acceso seguro",
  submitLabel = "Entrar",
@@ -40,6 +42,7 @@ export default function PinScreen({
  footer,
 }: PinScreenProps) {
  const reduceMotion = useReducedMotion();
+ const pinId = useId();
  const pinRef = useRef<HTMLInputElement>(null);
  const [pin, setPin] = useState("");
  const [status, setStatus] = useState<PinScreenStatus>("idle");
@@ -57,7 +60,8 @@ export default function PinScreen({
  setStatus("idle");
  setFailure(null);
  setRetrySeconds(0);
- window.setTimeout(() => pinRef.current?.focus(), 50);
+ const focusTimer = window.setTimeout(() => pinRef.current?.focus(), 50);
+ return () => window.clearTimeout(focusTimer);
  }, [safeDigitsCount, title]);
 
  useEffect(() => {
@@ -149,7 +153,7 @@ export default function PinScreen({
 
  <BrandMark className="pin-brand-mark" />
 
- <h1 className="app-title text-center text-3xl">{title}</h1>
+ <h1 id={titleId} className="app-title text-center text-3xl">{title}</h1>
  <p className="mt-3 max-w-sm text-center text-sm text-[var(--ui-muted)]">
  {subtitle}
  </p>
@@ -249,19 +253,20 @@ export default function PinScreen({
  transition={{ duration: reduceMotion ? 0.12 : 0.2, ease: [0.23, 1, 0.32, 1] }}
  className="flex w-full flex-col items-center gap-5"
  >
- <label htmlFor="pin" className="sr-only">
+ <label htmlFor={pinId} className="sr-only">
  PIN
  </label>
 
  <input
  ref={pinRef}
- id="pin"
+ id={pinId}
+ type="password"
  value={pin}
  onChange={(event) => handlePinChange(event.target.value)}
  inputMode="numeric"
  pattern="[0-9]*"
  maxLength={safeDigitsCount}
- autoComplete="one-time-code"
+ autoComplete="current-password"
  autoFocus
  className="sr-only"
  />

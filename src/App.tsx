@@ -11,7 +11,6 @@ import StartupWelcome from "./components/StartupWelcome";
 //import AppFooter from "./components/AppFooter";
 import RedirectRoot from "./components/RedirectRoot";
 import RootLayout from "./components/RootLayout";
-import ModelPrefetcher from "./components/ModelPrefetcher";
 import {
   applyThemeMode,
   loadThemeMode,
@@ -140,7 +139,7 @@ const App: React.FC = () => {
             </ProtectedRoute>
           ),
         },
-        { path: "notFound", element: <NotFound /> }, // opcional
+        { path: "notFound", element: <NotFound embedded /> },
       ],
     },
   ]), []);
@@ -150,8 +149,6 @@ const App: React.FC = () => {
       <div className="flex flex-col h-full w-full relative">
         <RouterProvider router={router} />
         <Toaster position="bottom-right" richColors theme="system" closeButton duration={3500} />
-        {/* AMI-20261124-03: precarga del modelo 3D con progreso en toast. */}
-        <ModelPrefetcher />
         <div className="mt-auto">{/*<AppFooter />*/}</div>
       </div>
     </StartupWelcome>

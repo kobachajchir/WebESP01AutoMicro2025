@@ -377,7 +377,7 @@ export function estimateIrObjectAxialDetections(
 
     const curve = calibration?.curves[key].filter((point) => Number.isFinite(point.distanceCm)
       && Number.isFinite(point.adc) && point.distanceCm >= 0 && point.distanceCm <= IR_MAX_RANGE_CM)
-      .slice().sort((left, right) => left.distanceCm - right.distanceCm) ?? [];
+      .sort((left, right) => left.distanceCm - right.distanceCm) ?? [];
     if (curve.length < 2) {
       result.distanceCm = rangeCm * (1 - Math.pow(clamp01(strength), 1 / DEFAULT_DISTANCE_EXPONENT));
       return record;

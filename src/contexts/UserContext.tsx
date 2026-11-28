@@ -25,6 +25,7 @@ interface UserContextType {
   localEspDebugReady: boolean;
   stmAuth: StmAuthState;
   login: (pin: string) => Promise<PinAuthResult>;
+  loginDebug: (pin: string) => Promise<PinAuthResult>;
   validatePin: (pin: string, screenCode?: number) => Promise<PinAuthResult>;
   changePin: (currentPin: string, newPin: string) => Promise<PinAuthResult>;
   logout: () => void;
@@ -55,7 +56,6 @@ const EMPTY_STM_AUTH: StmAuthState = {
 
 const UserContext = createContext<UserContextType | undefined>(undefined);
 
-const DEV_LOGIN_PIN = "9999";
 const SESSION_RECONCILE_DELAYS_MS = [750, 1_500, 3_000, 4_500] as const;
 const SESSION_RECONNECT_GRACE_MS = 25_000;
 
@@ -63,7 +63,7 @@ export let externalDevMode = false;
 export let externalSetDevMode: ((value: boolean) => void) | null = null;
 
 export const UserProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
-  const { connected, connectionPhase, hello, request, subscribe, subscribeEvent } = useWebSocket();
+  const { connected, connectionPhase, hello, mockMode, request, subscribe, subscribeEvent } = useWebSocket();
   const [user, setCurrentUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(false);
   const [stmAuth, setStmAuth] = useState<StmAuthState>(EMPTY_STM_AUTH);
@@ -71,6 +71,7 @@ export const UserProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
   const [devMode, setDevMode] = useState(false);
   const [localEspDebugReady, setLocalEspDebugReady] = useState(false);
   const reconnectGraceTimerRef = useRef<number | null>(null);
+  const debugAccess = useRef<{ pin: string; authorizedHello: typeof hello } | null>(null);
 
   const setUser = useCallback((nextUser: User | null) => setCurrentUser(nextUser), []);
 
@@ -254,14 +255,6 @@ export const UserProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
   const login = useCallback(async (pin: string) => {
     if (!/^\d{4}$/.test(pin)) return { ok: false, reason: "bad-request" as const, message: "El PIN debe tener 4 digitos." };
 
-    if (pin === DEV_LOGIN_PIN) {
-      setStmAuth(EMPTY_STM_AUTH);
-      setSessionNotice(null);
-      setDevMode(true);
-      setCurrentUser({ id: "dev-session", name: "Usuario DEV" });
-      return { ok: true };
-    }
-
     if (import.meta.env.DEV && !connected) {
       return { ok: false, reason: "invalid-pin" as const, message: "Código incorrecto" };
     }
@@ -336,19 +329,60 @@ export const UserProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     return () => { cancelled = true; window.clearInterval(timer); };
   }, [applyAuthResponse, connected, hello?.sessionGeneration, request, stmAuth.authenticated, user?.id]);
 
+  const authorizeDebug = useCallback(async (pin: string): Promise<PinAuthResult> => {
+    try {
+      const data = await request<{ debugWifi: boolean }>(ESP_COMMANDS.DEBUG_LOGIN, { pin }, { timeoutMs: 3_000 });
+      return data.debugWifi === true
+        ? { ok: true }
+        : { ok: false, reason: "grant-rejected", message: "La ESP no confirmó la sesión de depuración Wi-Fi." };
+    } catch (cause) {
+      return pinFailure(cause);
+    }
+  }, [request]);
+
+  const loginDebug = useCallback(async (pin: string): Promise<PinAuthResult> => {
+    if (!/^\d{4}$/.test(pin)) return { ok: false, reason: "bad-request", message: "El PIN debe tener 4 dígitos." };
+
+    const activeConnection = connected && !mockMode;
+    if (activeConnection) {
+      const result = await authorizeDebug(pin);
+      if (!result.ok) return result;
+    }
+
+    debugAccess.current = mockMode ? null : { pin, authorizedHello: activeConnection ? hello : null };
+    setStmAuth(EMPTY_STM_AUTH);
+    setSessionNotice(null);
+    setDevMode(true);
+    setLocalEspDebugReady(activeConnection);
+    setCurrentUser({ id: "dev-session", name: "Usuario DEV" });
+    return { ok: true };
+  }, [authorizeDebug, connected, hello, mockMode]);
+
   useEffect(() => {
+    const access = debugAccess.current;
+    if (!access || !connected || !hello || user?.id !== "dev-session") {
+      if (access) access.authorizedHello = null;
+      setLocalEspDebugReady(false);
+      return;
+    }
+    if (access.authorizedHello === hello) return;
+
     setLocalEspDebugReady(false);
-    if (!connected || user?.id !== "dev-session") return;
     let cancelled = false;
-    void request<{ debugWifi: boolean }>(ESP_COMMANDS.DEBUG_LOGIN, { pin: DEV_LOGIN_PIN }, { timeoutMs: 3_000 })
-      .then((data) => { if (!cancelled) setLocalEspDebugReady(data.debugWifi === true); })
-      .catch((cause: unknown) => {
-        if (!cancelled) setSessionNotice(cause instanceof Error ? cause.message : "No se pudo habilitar Wi-Fi de depuración en la ESP.");
-      });
+    void authorizeDebug(access.pin).then((result) => {
+      if (cancelled || debugAccess.current !== access) return;
+      if (result.ok) {
+        access.authorizedHello = hello;
+        setLocalEspDebugReady(true);
+      } else {
+        setSessionNotice(result.message ?? "No se pudo habilitar Wi-Fi de depuración en la ESP.");
+      }
+    });
     return () => { cancelled = true; };
-  }, [connected, hello?.sessionGeneration, request, user?.id]);
+  }, [authorizeDebug, connected, hello, user?.id]);
 
   const logout = useCallback(() => {
+    debugAccess.current = null;
     setDevMode(false);
     setLocalEspDebugReady(false);
     setCurrentUser(null);
@@ -362,7 +396,7 @@ export const UserProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
   return (
     <UserContext.Provider value={{
       user, loading, remotePinAuthenticated: user?.id === "stm-session" && stmAuth.authenticated, localEspDebugReady, stmAuth,
-      login, validatePin, changePin, logout, sessionNotice, clearSessionNotice,
+      login, loginDebug, validatePin, changePin, logout, sessionNotice, clearSessionNotice,
       setUser, devMode, setDevMode,
     }}>
       {children}
@@ -386,6 +420,7 @@ function wait(delayMs: number): Promise<void> {
 
 function pinFailure(cause: unknown): PinAuthResult {
   if (cause instanceof EspApiError) {
+    if (cause.code === "invalid_pin") return { ok: false, reason: "invalid-pin", message: cause.message };
     const reason = cause.code === "timeout" ? "timeout" : cause.code === "busy" ? "busy" : cause.code === "invalid_request" ? "bad-request" : "transport-error";
     return { ok: false, reason, message: cause.message };
   }

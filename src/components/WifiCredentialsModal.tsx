@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { useEffect, useId, useMemo, useState, type FormEvent } from "react";
 import Modal from "./modal";
 import type { WifiCredentialsStatus } from "../types/WifiTypes";
 
@@ -80,17 +80,20 @@ export default function WifiCredentialsModal({
  onDismiss();
  };
 
+ const headingId = useId();
+
  return (
  <Modal
  isOpen={isOpen}
  onClose={handleClose}
  closeOnOverlayClick={!isBusy}
+ ariaLabelledBy={headingId}
  containerClassnames="w-full"
  >
  <form className="flex w-full flex-col gap-5" onSubmit={handleSubmit}>
  <div>
  <div className="app-kicker mb-3">WiFi</div>
- <h2 className="text-2xl font-black text-[var(--ui-text)] md:text-3xl">
+ <h2 id={headingId} className="text-2xl font-black text-[var(--ui-text)] md:text-3xl">
  Credenciales solicitadas
  </h2>
  <p className="mt-2 text-sm text-[var(--ui-muted)]">

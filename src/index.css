@@ -6675,7 +6675,25 @@ body {
   -webkit-overflow-scrolling: touch;
 }
 
-.pin-modal > div:last-child {
+.pin-modal {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  overflow: hidden;
+  background: transparent;
+}
+
+.pin-modal::backdrop {
+  background: transparent;
+}
+
+.pin-modal__content {
   overflow-y: auto;
   overscroll-behavior: contain;
   -webkit-overflow-scrolling: touch;

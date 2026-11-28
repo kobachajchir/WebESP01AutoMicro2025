@@ -210,7 +210,7 @@ export default function AboutProjectPanel() {
         onClick={() => setExpanded((current) => !current)}
       >
         <span className="about-project-card__logo-shell">
-          <img src={logoDashboard} alt="AutoMicro" />
+          <img src={logoDashboard} alt="" width={768} height={512} />
         </span>
         <span className="about-project-card__heading">
           <span className="app-kicker">Proyecto integrado</span>

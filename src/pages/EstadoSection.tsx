@@ -654,7 +654,7 @@ export default function EstadoSection() {
           />
 
           <div className="sensor-stage-workspace">
-          <main className="sensor-dashboard-stage" aria-label="Escena MPU e IR">
+          <section className="sensor-dashboard-stage" aria-label="Escena MPU e IR">
             <div className="sensor-dashboard-scene">
             {simulationActive ? <div className="sensor-scene-simulation-status">
               <SimulatedBadge description={simulationDescription} />
@@ -688,7 +688,7 @@ export default function EstadoSection() {
               onClear={handleClearIr}
               onOpenCalibration={() => setOpenIrCalibrationModal(true)}
             />
-          </main>
+          </section>
           <SensorBeamControls opacities={beamOpacities}
             visibility={{ objects: showObjectAxes, line: showLineAxes }}
             onOpacityChange={(group, opacity) => setBeamOpacities((current) => ({ ...current, [group]: Math.min(1, Math.max(0, opacity)) }))}

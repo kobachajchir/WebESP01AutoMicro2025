@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import type { IrSnapshot } from "../../api/UnerFrameV2";
+import { createLocalRecordId } from "../../utils/createLocalRecordId";
 import MaterialPicker from "./MaterialPicker";
 const channels = ["lineLeft", "lineCenter", "lineRight"] as const;
 const labels = ["Izquierdo", "Centro", "Derecho"];
@@ -37,7 +38,7 @@ export default function LineWorkbench({ snapshot, captureAvailable, onBusyChange
     samples.current.push({ raw, norm }); setCount(samples.current.length);
     if (samples.current.length < 32) return;
     const median = (values: number[]) => { const sorted = [...values].sort((a, b) => a - b); return (sorted[15] + sorted[16]) / 2; };
-    const value: LineRecord = { id: crypto.randomUUID(), name: name.trim(), material, createdAt: new Date().toISOString(), count: 32,
+    const value: LineRecord = { id: createLocalRecordId(), name: name.trim(), material, createdAt: new Date().toISOString(), count: 32,
       raw: channels.map((_, i) => median(samples.current.map((s) => s.raw[i]))), normalized: channels.map((_, i) => median(samples.current.map((s) => s.norm[i]))) };
     setFeedback("Referencia capturada. Podés registrar la otra superficie.");
     setHistory((old) => {

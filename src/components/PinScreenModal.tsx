@@ -1,5 +1,5 @@
 // src/components/PinScreenModal.tsx
-import { useEffect } from "react";
+import { useId, useLayoutEffect, useRef } from "react";
 import { createPortal } from "react-dom";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { useModalScrollLock } from "../hooks/useModalScrollLock";
@@ -38,31 +38,33 @@ export default function PinScreenModal({
   loadingMessage,
 }: PinScreenModalProps) {
   const reduceMotion = useReducedMotion();
+  const dialogRef = useRef<HTMLDialogElement>(null);
+  const titleId = useId();
   useModalScrollLock(isOpen);
 
-  useEffect(() => {
-    if (!isOpen) return;
-    const previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape" && canClose) {
-        onClose();
-      }
-    };
-
-    window.addEventListener("keydown", onKeyDown);
-
-    return () => {
-      window.removeEventListener("keydown", onKeyDown);
-      previousFocus?.focus();
-    };
-  }, [isOpen, canClose, onClose]);
+  useLayoutEffect(() => {
+    const dialog = dialogRef.current;
+    if (!isOpen || !dialog) return;
+    if (!dialog.open) dialog.showModal();
+    dialog.querySelector<HTMLInputElement>("input")?.focus({ preventScroll: true });
+  }, [isOpen]);
 
   return createPortal(
-    <AnimatePresence>
+    <dialog
+      ref={dialogRef}
+      className="pin-modal"
+      aria-labelledby={titleId}
+      onCancel={(event) => {
+        event.preventDefault();
+        if (isOpen && canClose) onClose();
+      }}
+    >
+    <AnimatePresence onExitComplete={() => {
+      if (!isOpen) dialogRef.current?.close();
+    }}>
       {isOpen && (
         <motion.div
-          className="pin-modal fixed inset-0 z-[9999]"
+          className="absolute inset-0"
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
@@ -74,7 +76,7 @@ export default function PinScreenModal({
             aria-hidden="true"
           />
           <motion.div
-            className="relative h-full w-full"
+            className="pin-modal__content relative h-full w-full"
             initial={{ transform: reduceMotion ? "none" : "translateY(8px) scale(0.99)" }}
             animate={{ transform: "translateY(0) scale(1)" }}
             exit={{ transform: reduceMotion ? "none" : "translateY(8px) scale(0.99)" }}
@@ -82,6 +84,7 @@ export default function PinScreenModal({
           >
             <PinScreen
               title={title}
+              titleId={titleId}
               subtitle={subtitle}
               kicker={kicker}
               submitLabel={submitLabel}
@@ -97,7 +100,8 @@ export default function PinScreenModal({
           </motion.div>
         </motion.div>
       )}
-    </AnimatePresence>,
+    </AnimatePresence>
+    </dialog>,
     document.body,
   );
 }

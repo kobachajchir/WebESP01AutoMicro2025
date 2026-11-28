@@ -520,14 +520,14 @@ export default function TrackFollowerSection() {
         />
 
         <div className="track-dashboard-main">
-          <main className="track-map-panel">
+          <section className="track-map-panel" aria-labelledby="track-map-heading">
             <div className="track-map-panel__header">
               <div>
                 <div className="track-map-source">
                   <span className="track-kicker">Mapa en vivo</span>
                   {simulationEnabled ? <SimulatedBadge description="Pista, movimiento y objetos locales" /> : null}
                 </div>
-                <h2>Reconstrucción visual de la pista</h2>
+                <h2 id="track-map-heading">Reconstrucción visual de la pista</h2>
               </div>
               <div className="track-map-panel__modes">
                 <SegmentButton
@@ -638,7 +638,7 @@ export default function TrackFollowerSection() {
                 <p className="track-tools-note">Debug muestra las mismas burbujas por sensor que MPU + IR, con la calibración guardada. Las distancias son estimadas.</p>
               </ConsoleGroup>
             </section>
-          </main>
+          </section>
 
           <aside className="track-side-panel">
             <PanelCard title="Sensores de línea" kicker="TCRT [0, 4095]">

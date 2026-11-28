@@ -1,5 +1,5 @@
 // src/components/TimelineRow.tsx
-import React, { useState } from "react";
+import React, { useLayoutEffect, useRef, useState } from "react";
 import type { Block, TrackKey } from "../types/MotorTypes";
 import type { BlockKind } from "./MotorBlock";
 
@@ -189,6 +189,15 @@ function SortableBlock({
  // Estado local para la edición de labels
  const [isEditingLabel, setIsEditingLabel] = useState(false);
  const [editValue, setEditValue] = useState("");
+ const editButton = useRef<HTMLButtonElement>(null);
+ const restoreEditFocus = useRef(false);
+ const editing = useRef(false);
+ useLayoutEffect(() => {
+ if (!isEditingLabel && restoreEditFocus.current) {
+ restoreEditFocus.current = false;
+ editButton.current?.focus({ preventScroll: true });
+ }
+ }, [isEditingLabel]);
  const isReverse = b.direction === 1;
  const directionLabel = isReverse ? "ATRÁS" : "ADELANTE";
 
@@ -207,24 +216,27 @@ function SortableBlock({
  };
 
  const handleStartEdit = () => {
+ editing.current = true;
  setEditValue(b.label);
  setIsEditingLabel(true);
  };
 
- const handleFinishEdit = () => {
- if (editValue !== b.label) {
+ const handleFinishEdit = (save: boolean, restoreFocus = false) => {
+ if (!editing.current) return;
+ editing.current = false;
+ restoreEditFocus.current = restoreFocus;
+ if (save && editValue !== b.label) {
  onUpdateLabel?.(editValue);
  }
  setIsEditingLabel(false);
  };
 
- const handleKeyDown = (e: React.KeyboardEvent) => {
- if (e.key === "Enter") {
- handleFinishEdit();
- } else if (e.key === "Escape") {
- setEditValue(b.label); // Revertir cambios
- setIsEditingLabel(false);
- }
+ const handleKeyDown = (event: React.KeyboardEvent<HTMLInputElement>) => {
+ if (event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) return;
+ if (event.key !== "Enter" && event.key !== "Escape") return;
+ event.preventDefault();
+ event.stopPropagation();
+ handleFinishEdit(event.key === "Enter", true);
  };
 
  return (
@@ -234,20 +246,24 @@ function SortableBlock({
  {isEditingLabel ? (
  <input
  type="text"
+ aria-label="Nombre del bloque"
  value={editValue}
  onChange={(e) => setEditValue(e.target.value)}
- onBlur={handleFinishEdit}
+ onBlur={() => handleFinishEdit(true)}
  onKeyDown={handleKeyDown}
  className="app-input w-full rounded-md px-1 py-0.5 text-center text-xs text-[var(--ui-text)]"
  autoFocus
  />
  ) : (
- <div
- className="w-full truncate rounded-md px-1 text-center text-sm font-semibold text-[var(--ui-text)] transition-colors hover:bg-[var(--ui-panel)]"
+ <button
+ ref={editButton}
+ type="button"
+ aria-label={`${b.label || "Bloque sin nombre"} · Renombrar bloque`}
+ className="w-full truncate rounded-md px-1 text-center text-sm font-semibold text-[var(--ui-text)] transition-colors hover:bg-[var(--ui-panel)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--ui-accent)]"
  onClick={handleStartEdit}
  >
  {b.label}
- </div>
+ </button>
  )}
  <div className="flex w-full items-center justify-center gap-1.5">
  <span className="text-[11px] font-medium text-[var(--ui-muted)]">

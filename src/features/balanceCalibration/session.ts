@@ -1,3 +1,5 @@
+import { createLocalRecordId } from "../../utils/createLocalRecordId.ts";
+
 export interface Gains { kp: number; ki: number; kd: number }
 export interface BalanceSample {
   timeMs: number; sequence: number; pitch: number; target: number;
@@ -18,7 +20,7 @@ export interface BalanceSession {
     confirmedPid?: Gains; appliedAt?: string };
 }
 export function newSession(name: string, notes: string): BalanceSession {
-  return { schema: "automicro.balance-session", version: 1, id: crypto.randomUUID(),
+  return { schema: "automicro.balance-session", version: 1, id: createLocalRecordId(),
     createdAt: new Date().toISOString(), name, notes, firmware: "no informado",
     timing: "web-arrival", controller: null, samples: [] };
 }

@@ -28,6 +28,8 @@ export default function AppLoadingScreen({
               className="app-loading-screen__logo"
               src={logoDashboard}
               alt="AutoMicro"
+              width={768}
+              height={512}
             />
           </div>
         </div>

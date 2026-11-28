@@ -1,18 +1,15 @@
 import { useEffect, useRef } from "react";
 import { toast } from "sonner";
-import { fetchModelAsset, formatModelProgress, modelProgressPercent, subscribeModelAsset } from "../utils/modelAssetStore";
+import { fetchModelAsset, formatModelProgress, getModelAssetState, modelProgressPercent, subscribeModelAsset } from "../utils/modelAssetStore";
 import { LOCAL_AUTO_MICRO_MODEL_URL } from "../utils/localModel";
 
 /**
  * Precarga del modelo 3D (AMI-20261124-03, adaptado de AFR2-20261111-03).
  *
- * Las paginas con modelo tardaban porque el GLB (~0,9 MB) se pedia recien al
- * entrar. Ahora, cuando la pagina lleva PREFETCH_DELAY_MS visible y el
- * navegador ya descargo el resto de la app, se baja una sola vez en segundo
- * plano y el avance se muestra en un toast. Los canvas reutilizan la misma
- * descarga (modelAssetStore), asi el ESP no atiende dos a la vez.
+ * El dashboard monta este componente cuando se apunta a una vista 3D.
+ * El canvas comparte la descarga del GLB y muestra el progreso al entrar.
  */
-const PREFETCH_DELAY_MS = 4_000;
+const PREFETCH_DELAY_MS = 150;
 const TOAST_ID = "model-prefetch";
 
 export default function ModelPrefetcher() {
@@ -24,6 +21,8 @@ export default function ModelPrefetcher() {
 
     const start = () => {
       if (started.current) return;
+      const { status } = getModelAssetState(LOCAL_AUTO_MICRO_MODEL_URL);
+      if (status === "ready" || status === "downloading") return;
       started.current = true;
       unsubscribe?.();
       unsubscribe = subscribeModelAsset(LOCAL_AUTO_MICRO_MODEL_URL, (state) => {
@@ -62,6 +61,7 @@ export default function ModelPrefetcher() {
       window.clearTimeout(timer);
       document.removeEventListener("visibilitychange", schedule);
       unsubscribe?.();
+      if (unsubscribe) toast.dismiss(TOAST_ID);
     };
   }, []);
 

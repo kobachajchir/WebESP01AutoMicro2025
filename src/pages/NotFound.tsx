@@ -2,9 +2,10 @@ import { Link } from "react-router-dom";
 import logoDashboard from "../assets/LogoDashboardV2.webp";
 import "./NotFound.css";
 
-export default function NotFound() {
+export default function NotFound({ embedded = false }: { embedded?: boolean }) {
+  const Container = embedded ? "div" : "main";
   return (
-    <main className="not-found-screen">
+    <Container className="not-found-screen">
       <div className="not-found-screen__grid" aria-hidden="true" />
       <div className="not-found-screen__glow" aria-hidden="true" />
 
@@ -14,6 +15,8 @@ export default function NotFound() {
             className="not-found-card__logo"
             src={logoDashboard}
             alt="AutoMicro"
+            width={768}
+            height={512}
           />
         </div>
 
@@ -39,6 +42,6 @@ export default function NotFound() {
           <span aria-hidden="true">→</span>
         </Link>
       </section>
-    </main>
+    </Container>
   );
 }

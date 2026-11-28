@@ -8,6 +8,7 @@ import Modal from "../components/modal";
 import SystemResetActions from "../components/SystemResetActions";
 import ThemeModeToggleCard from "../components/ThemeModeToggleCard";
 import CarModeDropdown, { CAR_MODE_LABELS } from "../components/CarModeDropdown";
+import ModelPrefetcher from "../components/ModelPrefetcher";
 import AboutProjectPanel from "../components/AboutProjectPanel";
 import ToggleButton from "../components/ToggleButton";
 import { useScreenStreamModal } from "../contexts/ScreenStreamModalContext";
@@ -106,6 +107,8 @@ const Home: React.FC = () => {
  useState(false);
  const [openQtDiagnosticsModal, setOpenQtDiagnosticsModal] = useState(false);
  const [isModeMenuOpen, setIsModeMenuOpen] = useState(false);
+ const [prefetchModel, setPrefetchModel] = useState(false);
+ const warmUpModel = () => setPrefetchModel(true);
  const [openPinModal, setOpenPinModal] = useState(false);
  const [pinStep, setPinStep] = useState<PinStep>("validate");
  const [currentPin, setCurrentPin] = useState("");
@@ -138,28 +141,6 @@ const Home: React.FC = () => {
 
  const webAliveSaveTimerRef = useRef<number | null>(null);
  const preferencesLoadedRef = useRef(false);
- const modeMenuRef = useRef<HTMLDivElement | null>(null);
-
- useEffect(() => {
- if (!isModeMenuOpen) return;
-
- const closeOnOutsidePointer = (event: PointerEvent) => {
- if (!modeMenuRef.current?.contains(event.target as Node)) {
- setIsModeMenuOpen(false);
- }
- };
- const closeOnEscape = (event: KeyboardEvent) => {
- if (event.key === "Escape") setIsModeMenuOpen(false);
- };
-
- document.addEventListener("pointerdown", closeOnOutsidePointer);
- document.addEventListener("keydown", closeOnEscape);
- return () => {
- document.removeEventListener("pointerdown", closeOnOutsidePointer);
- document.removeEventListener("keydown", closeOnEscape);
- };
- }, [isModeMenuOpen]);
-
  const applyPreferencesSnapshot = useCallback((data: Record<string, unknown>) => {
  const persisted = readWebAlivePeriodMs(data);
  if (persisted !== null) {
@@ -584,7 +565,7 @@ const Home: React.FC = () => {
  <h2>{formatCarMode(carMode)}</h2>
  </div>
  <div className="home-mode-action">
- <div className="home-mode-dropdown" ref={modeMenuRef}>
+ <div className="home-mode-dropdown">
  <CarModeDropdown value={carMode} open={isModeMenuOpen} onOpenChange={setIsModeMenuOpen}
  disabled={!connected || !remotePinAuthenticated || carModeStatus === "loading"}
  onSelect={(candidate) => void handleCarModeChange(candidate)} excludeCurrent />
@@ -686,6 +667,7 @@ const Home: React.FC = () => {
  </div>
 
  <div className="home-modules-grid">
+ {prefetchModel && <ModelPrefetcher />}
  <NavigationModuleCard
  title="MPU + IR"
  backgroundImage={logoMpuIr}
@@ -696,6 +678,7 @@ const Home: React.FC = () => {
  metaRight={realLinkActive ? "Real" : "Offline"}
  icon="chip"
  primary
+ onIntent={warmUpModel}
  onClick={() => navigate("/statics")}
  />
  <NavigationModuleCard
@@ -707,6 +690,7 @@ const Home: React.FC = () => {
  metaLeft="Modo manual"
  metaRight={realLinkActive ? "Listo" : "Offline"}
  icon="gamepad"
+ onIntent={warmUpModel}
  onClick={() => navigate("/control")}
  />
  <NavigationModuleCard
@@ -718,6 +702,7 @@ const Home: React.FC = () => {
  metaLeft="IR/TCRT"
  metaRight="Replay"
  icon="track"
+ onIntent={warmUpModel}
  onClick={() => navigate("/seguidor-pista")}
  />
  <NavigationModuleCard
@@ -1413,6 +1398,7 @@ function NavigationModuleCard({
  icon,
  primary = false,
  disabled = false,
+ onIntent,
  onClick,
 }: {
  title: string;
@@ -1426,6 +1412,7 @@ function NavigationModuleCard({
  icon: HomeIconName;
  primary?: boolean;
  disabled?: boolean;
+ onIntent?: () => void;
  onClick: () => void;
 }) {
  return (
@@ -1434,6 +1421,8 @@ function NavigationModuleCard({
  className={`home-module-card ${primary ? "home-module-card--primary" : ""}`}
  style={{ "--home-module-image": `url("${backgroundImage}")` } as React.CSSProperties}
  onClick={onClick}
+ onPointerEnter={onIntent}
+ onFocus={onIntent}
  disabled={disabled}
  >
  {eyebrow ? <span className="home-module-card__eyebrow">{eyebrow}</span> : null}

@@ -109,10 +109,11 @@ const Modal: React.FC<ModalProps> = ({
       };
     }
     const getFocusables = () => Array.from(dialog?.querySelectorAll<HTMLElement>(
-      'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
-    ) ?? []).filter((element) => element.getClientRects().length > 0);
+       'a[href], button, input, select, textarea, summary, [tabindex]',
+     ) ?? []).filter((element) => element.tabIndex >= 0 && !element.matches(":disabled") && element.getClientRects().length > 0);
     (getFocusables()[0] ?? dialog)?.focus({ preventScroll: true });
     const onKey = (e: KeyboardEvent) => {
+      if (e.defaultPrevented || document.querySelector("dialog[open]")) return;
       const dialogs = document.querySelectorAll('[role="dialog"][aria-modal="true"]');
       if (dialogs[dialogs.length - 1] !== dialog) return;
       if (e.key === "Escape") onCloseRef.current();
